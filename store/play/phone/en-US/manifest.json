@@ -1,0 +1,42 @@
+[
+  {
+    "file": "01-daily-count.png",
+    "headline": "See your daily count",
+    "alt": "Rooko Today shows Rook, 34 Reels and Shorts counted, and Instagram and YouTube subtotals. Illustrative data."
+  },
+  {
+    "file": "02-progress-day.png",
+    "headline": "See when it adds up",
+    "alt": "Progress Day shows hourly counts, total count, approximate time spent, and Instagram and YouTube rows. Illustrative data."
+  },
+  {
+    "file": "03-progress-week.png",
+    "headline": "Find your weekly pattern",
+    "alt": "Progress Week shows a combined total and seven daily count bars. Illustrative data."
+  },
+  {
+    "file": "04-counter-preview.png",
+    "headline": "Preview the optional counter",
+    "alt": "Rooko's first-launch example shows Rook and a sample count on a simulated feed, labeled Preview."
+  },
+  {
+    "file": "05-choose-feeds.png",
+    "headline": "Choose your feeds",
+    "alt": "Settings app selection shows Instagram Reels and YouTube Shorts checked."
+  },
+  {
+    "file": "06-privacy.png",
+    "headline": "Your content isn’t saved",
+    "alt": "Onboarding explains that posts, messages, images, audio, and video are not saved, with Rook artwork."
+  },
+  {
+    "file": "07-access-choice.png",
+    "headline": "Access is your choice",
+    "alt": "Onboarding shows Accessibility on and a separate optional floating-counter access control."
+  },
+  {
+    "file": "08-appearance.png",
+    "headline": "Light, Dark, AMOLED",
+    "alt": "Rooko Settings in Dark mode shows appearance choices: System, Light, Dark, and AMOLED."
+  }
+]

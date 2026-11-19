@@ -1,5 +1,10 @@
 # Rooko project progress
 
+## Play Store phone screenshots (implemented, 2026-11-19)
+
+- Exported eight numbered English phone PNGs to `store/play/phone/en-US/` from actual Flutter widgets in a test-only branded capture harness. The first three use internally consistent, visibly labeled illustrative counts (Today 34 = Instagram 19 + YouTube 15; six Day buckets sum to 34; seven Week bars sum to 337). Onboarding preview retains its PREVIEW badge; no user data, third-party feed content, production fixture, or release behavior was changed.
+- Google Play guidance checked: at most eight phone screenshots, opaque JPEG/24-bit PNG, each no more than 8 MB; at least four portrait 1080 × 1920 images for screenshot-led recommendation surfaces. All eight capture tests passed; PNG verifier confirmed exactly eight 1080 × 1920 opaque RGB files under 8 MB and alt text within 140 characters. Reviewed all eight at full size and as a 135 × 240 contact sheet. Regeneration instructions and alt text are in `store/play/phone/en-US/README.md` and `manifest.json`. Play upload remains pending release validation, especially detector support and permission behavior.
+
 ## Initial public GitHub repository (2026-11-19)
 
 - User requested `git init`, first commit, `main`, and push to https://github.com/Omkar-Kubal/rooko. The public remote had no refs at the start. Initialized the local repository on `main` and staged the app source, current assets, documentation, and written evidence (about 117.5 MB; largest about 3.1 MB). Commit `5b88208` (`first commit`) pushed to `origin/main`; `git ls-remote` returned the same commit hash and the branch tracks `origin/main`.
