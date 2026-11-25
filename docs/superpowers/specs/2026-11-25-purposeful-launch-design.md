@@ -1,6 +1,6 @@
 # Purposeful Launch design
 
-**Status:** Proposal for user review. No implementation or product-scope promotion is approved yet.
+**Status:** User-approved for implementation planning (2026-11-25). App code and PRD/SRS scope promotion remain pending plan review.
 
 ## Intent
 

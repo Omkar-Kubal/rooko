@@ -1,11 +1,10 @@
 # Rooko project progress
 
-## Purposeful Launch design (2026-11-25)
+## Purposeful Launch planning (2026-11-25)
 
-- The user asked to start Purposeful Launch. PRD §4.4 currently describes it as a candidate: choose Creator, Hashtag, or Long video; select a saved destination or enter a search; open the corresponding app. The active scope remains unchanged until design approval.
-- Working proposal: entry from Settings → Focus tools, reuse Creator/Hashtag shelf data and launch behavior, add locally saved YouTube video/channel/playlist destinations and one-time searches, and leave the Today screen and Shorts guard unchanged. No code or SRS/PRD scope change has started.
-- Builder check resolved two design details: accept valid `youtu.be/<id>` video links but reject `/shorts/` URLs; if YouTube search handoff fails, allow a transient browser search fallback without saving the query.
-- Design review is in progress on branch `codex/purposeful-launch`, based on clean `origin/main` (`9f917c1`). The proposal is saved in [Purposeful Launch design](docs/superpowers/specs/2026-11-25-purposeful-launch-design.md). Implementation is gated on approval of the written design.
+- The user approved the Purposeful Launch design. PRD §4.4's flow remains the basis: choose Creator, Hashtag, or Long video; select a saved destination or enter a search; open the corresponding app. Implementation planning is now in progress; no app code or PRD/SRS requirement changes have started.
+- Approved design: entry from Settings → Focus tools; reuse Creator/Hashtag shelf data and launch behavior; add locally saved YouTube video/channel/playlist destinations and transient searches; leave Today and the Shorts guard unchanged. Valid `youtu.be/<id>` video links are accepted, `/shorts/` paths rejected, and a failed YouTube search handoff may open the transient search URL in a browser without saving the query.
+- Design: [Purposeful Launch design](docs/superpowers/specs/2026-11-25-purposeful-launch-design.md). Work is on branch `codex/purposeful-launch`, based on `origin/main` (`9f917c1`). Implementation is gated on review of the written implementation plan.
 
 ## Hashtag shelf implementation (2026-11-25)
 
