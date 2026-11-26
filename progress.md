@@ -6,6 +6,7 @@
 - Approved design: entry from Settings → Focus tools; reuse Creator/Hashtag shelf data and launch behavior; add locally saved YouTube video/channel/playlist destinations and transient searches; leave Today and the Shorts guard unchanged. Valid `youtu.be/<id>` video links are accepted, `/shorts/` paths rejected, and a failed YouTube search handoff may open the transient search URL in a browser without saving the query.
 - Design and plan: [Purposeful Launch design](docs/superpowers/specs/2026-11-25-purposeful-launch-design.md) and [implementation plan](docs/superpowers/plans/2026-11-25-purposeful-launch.md). Work is on branch `codex/purposeful-launch`, based on `origin/main` (`9f917c1`). Plan ledger: `.superpowers/sdd/2026-11-25-purposeful-launch/progress.md`.
 - Completed Tasks 1–2: strict YouTube destination parsing, ordered local preferences, typed Flutter–Kotlin YouTube destination/search intents, and Dart/Kotlin regression tests. Focused Flutter tests pass (model/repository 9, bridge 18); targeted Android validator tests pass. Android Gradle commands need `JAVA_HOME` set to Android Studio JBR and `JAVA_TOOL_OPTIONS=-Dorg.sqlite.tmpdir=<workspace>/build/sqlite-tmp` because the configured Windows temp directory is unusable by Room's KSP verifier.
+- Completed Task 3: added the YouTube destination/search page with add/edit/remove, normal YouTube launch, transient search, and target/browser fallbacks. Its 7 focused widget tests pass.
 
 ## Hashtag shelf implementation (2026-11-25)
 

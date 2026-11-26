@@ -136,29 +136,29 @@ Commit: `feat: open YouTube destinations through typed bridge`
 - `YoutubeDestinationScreen` receives `YoutubeDestinationRepository`, `Future<bool> Function(String url) openYoutubeDestination`, `Future<bool> Function(String query) openYoutubeSearch`, `Future<bool> Function() openYoutubeApp`, and optional `Future<bool> Function(Uri uri) openInBrowser` and `VoidCallback onSuccessfulLaunch`.
 - Successful handoffs call `onSuccessfulLaunch`; failed saved-link handoffs show URL plus browser fallback; failed searches show retry, browser search URL, and normal YouTube launch actions.
 
-- [ ] **Step 1: Add widget tests for empty, populated, edit, remove, duplicate, search, and fallback states**
+- [x] **Step 1: Add widget tests for empty, populated, edit, remove, duplicate, search, and fallback states**
   - `testWidgets('shows empty destination actions and normal YouTube launch')` asserts Add destination, Search YouTube, and Open YouTube normally.
   - `testWidgets('lists saved destinations in insertion order and supports edit/remove')` asserts the repository-backed list and actions.
   - `testWidgets('does not store a one-time search query')` asserts a successful search invokes only the typed bridge and does not write the preference key.
   - `testWidgets('offers browser fallback after destination handoff failure')` asserts the canonical URL is opened in the browser.
   - `testWidgets('offers search retry and browser fallback after search failure')` asserts query text is absent from storage/log output and browser failure reports unavailability.
   - `testWidgets('calls successful-launch callback only after accepted handoff')` asserts false handoff retains the screen and true handoff invokes the callback.
-- [ ] **Step 2: Run the focused widget tests and confirm they fail for the missing screen**
+- [x] **Step 2: Run the focused widget tests and confirm they fail for the missing screen**
 
 Run: `flutter test test/features/settings/youtube_destination_screen_test.dart`
 
 Expected: FAIL because `YoutubeDestinationScreen` does not exist yet.
-- [ ] **Step 3: Implement the screen with current design-system components**
+- [x] **Step 3: Implement the screen with current design-system components**
   - Display ordered saved video/channel/playlist destinations with add/edit/remove actions.
   - Add a transient search field/button; do not write query text to SharedPreferences or logs.
   - On saved-link failure, show the canonical URL and Open in browser. On query failure, offer Retry, Open in browser, and Open YouTube normally; show an unavailable message if browser handoff fails.
   - Use accessible labels, normal Android Back behavior, responsive scrolling, and existing monochrome tokens in all themes.
-- [ ] **Step 4: Run the focused widget tests and confirm they pass**
+- [x] **Step 4: Run the focused widget tests and confirm they pass**
 
 Run: `flutter test test/features/settings/youtube_destination_screen_test.dart`
 
 Expected: PASS.
-- [ ] **Step 5: Commit the YouTube screen task**
+- [x] **Step 5: Commit the YouTube screen task**
 
 Commit: `feat: add YouTube destination picker`
 
