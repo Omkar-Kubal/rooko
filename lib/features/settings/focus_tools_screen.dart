@@ -5,6 +5,7 @@ import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import 'creator_shelf_screen.dart';
 import 'hashtag_shelf_screen.dart';
+import 'purposeful_launch_screen.dart';
 
 class FocusToolsScreen extends StatelessWidget {
   const FocusToolsScreen({
@@ -12,11 +13,19 @@ class FocusToolsScreen extends StatelessWidget {
     required this.openInstagramProfile,
     required this.openInstagramHashtag,
     required this.openInstagramApp,
+    required this.openYoutubeDestination,
+    required this.openYoutubeSearch,
+    required this.openYoutubeApp,
+    required this.onSuccessfulLaunch,
   });
 
   final InstagramProfileOpener openInstagramProfile;
   final InstagramHashtagOpener openInstagramHashtag;
   final InstagramAppOpener openInstagramApp;
+  final Future<bool> Function(String url) openYoutubeDestination;
+  final Future<bool> Function(String query) openYoutubeSearch;
+  final Future<bool> Function() openYoutubeApp;
+  final VoidCallback onSuccessfulLaunch;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +51,45 @@ class FocusToolsScreen extends StatelessWidget {
           AppSpacing.x8,
         ),
         children: [
+          Card(
+            color: colors.surfaceContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: ListTile(
+              key: const ValueKey('focus-tools-purposeful-launch'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x4,
+                vertical: AppSpacing.x1,
+              ),
+              leading: const AppIcon(
+                icon: AppIcons.externalLink,
+                size: AppIconSizes.large,
+              ),
+              title: Text('Purposeful launch', style: AppTypography.cardTitle),
+              subtitle: Text(
+                'Choose where to start in Instagram or YouTube',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              trailing: const AppIcon(icon: AppIcons.next),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PurposefulLaunchScreen(
+                    openInstagramProfile: openInstagramProfile,
+                    openInstagramHashtag: openInstagramHashtag,
+                    openInstagramApp: openInstagramApp,
+                    openYoutubeDestination: openYoutubeDestination,
+                    openYoutubeSearch: openYoutubeSearch,
+                    openYoutubeApp: openYoutubeApp,
+                    onSuccessfulLaunch: onSuccessfulLaunch,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x3),
           Card(
             color: colors.surfaceContainer,
             shape: RoundedRectangleBorder(

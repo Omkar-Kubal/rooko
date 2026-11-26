@@ -15,13 +15,19 @@ class CreatorShelfScreen extends StatefulWidget {
   const CreatorShelfScreen({
     super.key,
     required this.openInstagramProfile,
+    this.openInstagramApp,
     this.openInBrowser,
     this.repository,
+    this.showOpenAppNormally = false,
+    this.onSuccessfulLaunch,
   });
 
   final InstagramProfileOpener openInstagramProfile;
+  final Future<bool> Function()? openInstagramApp;
   final CreatorProfileBrowserOpener? openInBrowser;
   final CreatorShelfRepository? repository;
+  final bool showOpenAppNormally;
+  final VoidCallback? onSuccessfulLaunch;
 
   @override
   State<CreatorShelfScreen> createState() => _CreatorShelfScreenState();
@@ -111,7 +117,27 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
     } catch (_) {
       opened = false;
     }
-    if (!opened && mounted) await _showProfileFallback(handle);
+    if (!mounted) return;
+    if (opened) {
+      widget.onSuccessfulLaunch?.call();
+    } else {
+      await _showProfileFallback(handle);
+    }
+  }
+
+  Future<void> _openInstagramNormally() async {
+    var opened = false;
+    try {
+      opened = await widget.openInstagramApp?.call() ?? false;
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted) return;
+    if (opened) {
+      widget.onSuccessfulLaunch?.call();
+    } else {
+      _showMessage('Instagram could not be opened.');
+    }
   }
 
   Future<void> _showProfileFallback(String handle) async {
@@ -170,6 +196,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                     if (!sheetContext.mounted) return;
                     if (opened) {
                       Navigator.pop(sheetContext);
+                      widget.onSuccessfulLaunch?.call();
                     } else {
                       setSheetState(() => browserUnavailable = true);
                     }
@@ -284,6 +311,24 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                       label: const Text('Add creator'),
                     ),
                   ),
+                  if (widget.showOpenAppNormally) ...[
+                    const SizedBox(height: AppSpacing.x2),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('creator-open-app'),
+                        onPressed: _openInstagramNormally,
+                        icon: Image.asset(
+                          'assets/supported-app-icons/instagram.png',
+                          width: 20,
+                          height: 20,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                        ),
+                        label: const Text('Open Instagram normally'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.x3),
                   if (_handles.isEmpty)
                     Card(

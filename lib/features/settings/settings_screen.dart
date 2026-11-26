@@ -356,6 +356,13 @@ class _SettingsScreenState extends State<SettingsScreen>
           openInstagramHashtag: widget.trackingPlatform.openInstagramHashtag,
           openInstagramApp: () =>
               widget.trackingPlatform.openSupportedApp('instagram'),
+          openYoutubeDestination:
+              widget.trackingPlatform.openYoutubeDestination,
+          openYoutubeSearch: widget.trackingPlatform.openYoutubeSearch,
+          openYoutubeApp: () =>
+              widget.trackingPlatform.openSupportedApp('youtube'),
+          onSuccessfulLaunch: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
         ),
       ),
     );

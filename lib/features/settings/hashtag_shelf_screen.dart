@@ -19,12 +19,16 @@ class HashtagShelfScreen extends StatefulWidget {
     required this.openInstagramApp,
     this.openInBrowser,
     this.repository,
+    this.showOpenAppNormally = false,
+    this.onSuccessfulLaunch,
   });
 
   final InstagramHashtagOpener openInstagramHashtag;
   final InstagramAppOpener openInstagramApp;
   final HashtagBrowserOpener? openInBrowser;
   final HashtagShelfRepository? repository;
+  final bool showOpenAppNormally;
+  final VoidCallback? onSuccessfulLaunch;
 
   @override
   State<HashtagShelfScreen> createState() => _HashtagShelfScreenState();
@@ -114,7 +118,27 @@ class _HashtagShelfScreenState extends State<HashtagShelfScreen> {
     } catch (_) {
       opened = false;
     }
-    if (!opened && mounted) await _showFallback(tag);
+    if (!mounted) return;
+    if (opened) {
+      widget.onSuccessfulLaunch?.call();
+    } else {
+      await _showFallback(tag);
+    }
+  }
+
+  Future<void> _openInstagramNormally() async {
+    var opened = false;
+    try {
+      opened = await widget.openInstagramApp();
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted) return;
+    if (opened) {
+      widget.onSuccessfulLaunch?.call();
+    } else {
+      _showMessage('Instagram could not be opened.');
+    }
   }
 
   Future<void> _showFallback(String tag) async {
@@ -174,7 +198,9 @@ class _HashtagShelfScreenState extends State<HashtagShelfScreen> {
                       if (!sheetContext.mounted) return;
                       if (opened) {
                         Navigator.pop(sheetContext);
-                        if (mounted) {
+                        if (widget.onSuccessfulLaunch != null) {
+                          widget.onSuccessfulLaunch!();
+                        } else if (mounted) {
                           _showMessage('Search Instagram for #$tag.');
                         }
                       } else {
@@ -203,6 +229,7 @@ class _HashtagShelfScreenState extends State<HashtagShelfScreen> {
                       if (!sheetContext.mounted) return;
                       if (opened) {
                         Navigator.pop(sheetContext);
+                        widget.onSuccessfulLaunch?.call();
                       } else {
                         setSheetState(() => browserUnavailable = true);
                       }
@@ -320,6 +347,24 @@ class _HashtagShelfScreenState extends State<HashtagShelfScreen> {
                       label: const Text('Add hashtag'),
                     ),
                   ),
+                  if (widget.showOpenAppNormally) ...[
+                    const SizedBox(height: AppSpacing.x2),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('hashtag-open-app'),
+                        onPressed: _openInstagramNormally,
+                        icon: Image.asset(
+                          'assets/supported-app-icons/instagram.png',
+                          width: 20,
+                          height: 20,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                        ),
+                        label: const Text('Open Instagram normally'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.x3),
                   if (_tags.isEmpty)
                     Card(

@@ -112,6 +112,7 @@ void main() {
 
   testWidgets('opens a saved hashtag in Instagram', (tester) async {
     String? openedTag;
+    var successfulLaunches = 0;
     SharedPreferences.setMockInitialValues({
       HashtagShelfRepository.storageKey: ['photography'],
     });
@@ -121,14 +122,40 @@ void main() {
         openedTag = tag;
         return true;
       },
+      onSuccessfulLaunch: () => successfulLaunches++,
     );
 
     await tester.tap(find.byKey(const ValueKey('hashtag-open-photography')));
     await tester.pumpAndSettle();
 
     expect(openedTag, 'photography');
+    expect(successfulLaunches, 1);
     expect(find.byType(BottomSheet), findsNothing);
   });
+
+  testWidgets(
+    'opens Instagram normally only when enabled and reports handoff',
+    (tester) async {
+      var openedNormally = 0;
+      var successfulLaunches = 0;
+      await _pumpShelf(
+        tester,
+        showOpenAppNormally: true,
+        openInstagramApp: () async {
+          openedNormally++;
+          return true;
+        },
+        onSuccessfulLaunch: () => successfulLaunches++,
+      );
+
+      expect(find.byKey(const ValueKey('hashtag-open-app')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hashtag-open-app')));
+      await tester.pumpAndSettle();
+
+      expect(openedNormally, 1);
+      expect(successfulLaunches, 1);
+    },
+  );
 
   testWidgets('offers manual search, browser, and copy after handoff failure', (
     tester,
@@ -257,6 +284,8 @@ Future<void> _pumpShelf(
   Future<bool> Function(String tag)? openInstagramHashtag,
   Future<bool> Function()? openInstagramApp,
   Future<bool> Function(Uri uri)? openInBrowser,
+  bool showOpenAppNormally = false,
+  VoidCallback? onSuccessfulLaunch,
   HashtagShelfRepository? repository,
   ThemeData? theme,
   TextScaler? textScaler,
@@ -274,6 +303,8 @@ Future<void> _pumpShelf(
         openInstagramHashtag: openInstagramHashtag ?? (_) async => true,
         openInstagramApp: openInstagramApp ?? () async => true,
         openInBrowser: openInBrowser,
+        showOpenAppNormally: showOpenAppNormally,
+        onSuccessfulLaunch: onSuccessfulLaunch,
         repository: repository,
       ),
     ),

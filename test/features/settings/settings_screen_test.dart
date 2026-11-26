@@ -44,6 +44,25 @@ void main() {
     expect(find.text('Focus tools'), findsOneWidget);
   });
 
+  testWidgets('opens Purposeful Launch from Settings Focus tools', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(tester, FakeSettingsPlatform());
+
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('focus-tools-purposeful-launch')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Start with purpose'), findsOneWidget);
+    for (final category in ['Creator', 'Hashtag', 'Long video']) {
+      expect(find.text(category), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'shows settings groups and marks unfinished actions unavailable',
     (tester) async {
