@@ -45,32 +45,32 @@
 - `YoutubeDestination` exposes canonical `url`, display `label`, and `YoutubeDestinationKind { video, playlist, channel }`; `YoutubeDestination.searchUriFor(String query) -> Uri` constructs a transient HTTPS YouTube results URI and throws `FormatException` for empty or over-200-code-point text.
 - `YoutubeDestinationRepository` uses preference key `rooko_youtube_destinations`; it exposes `Future<List<YoutubeDestination>> load()`, `Future<void> save(List<YoutubeDestination> destinations)`, `Future<bool> add(String url, {String? label})`, `Future<bool> replace(String existingUrl, String newUrl, {String? label})`, and `Future<bool> remove(String url)`.
 
-- [ ] **Step 1: Add model and repository tests**
+- [x] **Step 1: Add model and repository tests**
   - `test('canonicalizes supported video, playlist, and channel URLs')` asserts canonical HTTPS URLs for accepted exact hosts and routes.
   - `test('accepts youtu.be video links and rejects Shorts routes')` asserts valid 11-character video IDs and rejection of `/shorts/`.
   - `test('rejects malformed and deceptive destination URLs')` asserts rejection of non-HTTPS, userinfo, ports, fragments, lookalike hosts, malformed IDs, and unknown paths.
   - `test('trims labels and derives a concise label when omitted')` asserts the 60-code-point label rule and generated type/identifier labels.
   - `test('builds a percent-encoded HTTPS search URI')` asserts correct encoding for Unicode text and reserved query characters.
   - Repository `test('preserves insertion order when loading saved destinations')`, `test('rejects duplicate canonical URLs on add and replace')`, `test('edits and removes saved destinations')`, and `test('ignores invalid and duplicate stored rows on load')` pin the local persistence contract.
-- [ ] **Step 2: Run the focused Dart tests and confirm they fail for missing APIs**
+- [x] **Step 2: Run the focused Dart tests and confirm they fail for missing APIs**
 
 Run: `flutter test test/core/models/youtube_destination_test.dart test/features/settings/youtube_destination_repository_test.dart`
 
 Expected: FAIL because the model and repository APIs do not exist yet.
-- [ ] **Step 3: Implement `YoutubeDestination.parse` and canonical URLs**
+- [x] **Step 3: Implement `YoutubeDestination.parse` and canonical URLs**
   - Accept only HTTPS URLs with no userinfo, non-default port, or fragment and the exact hosts listed above.
   - Accept `/watch?v=<11 URL-safe ID chars>` or `youtu.be/<11 ID chars>` for videos; `/playlist?list=<1–128 URL-safe chars>` for playlists; and `@handle`, `/channel/<id>`, `/c/<name>`, or `/user/<name>` for channels. Require exactly one `v` or `list` query value where relevant; reject duplicate required parameters.
   - Canonicalize video and playlist links to `https://www.youtube.com/watch?v=...` and `https://www.youtube.com/playlist?list=...`; canonicalize channels to `https://www.youtube.com/<path>`. Strip unrelated tracking query parameters.
   - Trim optional labels, limit them to 60 Unicode code points, and derive a concise type/identifier label when absent. Generate search URIs with `search_query` only; trim and reject empty search text and cap queries at 200 Unicode code points.
-- [ ] **Step 4: Implement ordered preference persistence**
+- [x] **Step 4: Implement ordered preference persistence**
   - Serialize only canonical URL and display label as JSON objects in the separate preference list.
   - Drop invalid/duplicate legacy entries on load while preserving the first occurrence and order; reject duplicate additions and replacements.
-- [ ] **Step 5: Run the focused Dart tests and confirm they pass**
+- [x] **Step 5: Run the focused Dart tests and confirm they pass**
 
 Run: `flutter test test/core/models/youtube_destination_test.dart test/features/settings/youtube_destination_repository_test.dart`
 
 Expected: PASS.
-- [ ] **Step 6: Commit the model and repository task**
+- [x] **Step 6: Commit the model and repository task**
 
 Commit: `feat: add local YouTube destination storage`
 
