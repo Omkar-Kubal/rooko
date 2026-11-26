@@ -225,6 +225,7 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
       onSelectedAppIdsChanged: _saveSelectedApps,
       appearance: widget.appearance,
       onAppearanceChanged: widget.onAppearanceChanged ?? (_) {},
+      onReturnToToday: _returnToToday,
     ),
   };
 

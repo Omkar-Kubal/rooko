@@ -111,6 +111,31 @@ void main() {
     expect(find.byKey(const ValueKey('creator-open-browser')), findsOneWidget);
     expect(find.text('Today root'), findsNothing);
   });
+
+  testWidgets('routes the creator fallback to the injected browser handoff', (
+    tester,
+  ) async {
+    Uri? browserUri;
+    await CreatorShelfRepository().add('study.creator');
+    await _pumpToday(
+      tester,
+      openInstagramProfile: (_) async => false,
+      openExternalBrowser: (uri) async {
+        browserUri = uri;
+        return true;
+      },
+    );
+    await _openPurposefulLaunch(tester);
+    await tester.tap(find.byKey(const ValueKey('purposeful-launch-creator')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('creator-open-study.creator')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('creator-open-browser')));
+    await tester.pumpAndSettle();
+
+    expect(browserUri?.toString(), 'https://www.instagram.com/study.creator/');
+    expect(find.text('Today root'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpToday(
@@ -118,6 +143,7 @@ Future<void> _pumpToday(
   InstagramProfileOpener? openInstagramProfile,
   InstagramHashtagOpener? openInstagramHashtag,
   InstagramAppOpener? openInstagramApp,
+  Future<bool> Function(Uri uri)? openExternalBrowser,
 }) async {
   tester.view.physicalSize = const Size(432, 960);
   tester.view.devicePixelRatio = 1;
@@ -145,6 +171,8 @@ Future<void> _pumpToday(
                         openYoutubeDestination: (_) async => true,
                         openYoutubeSearch: (_) async => true,
                         openYoutubeApp: () async => true,
+                        openExternalBrowser:
+                            openExternalBrowser ?? (_) async => false,
                         onSuccessfulLaunch: () =>
                             Navigator.of(context)
                                 .popUntil((route) => route.isFirst),

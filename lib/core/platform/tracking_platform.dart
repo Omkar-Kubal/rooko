@@ -202,6 +202,8 @@ abstract interface class TrackingPlatform {
 
   Future<bool> openYoutubeSearch(String query);
 
+  Future<bool> openExternalBrowser(Uri uri);
+
   Future<bool> openSupportedAppSettings(String appId);
 
   Future<bool> openSupportEmail(SupportEmailKind kind);
@@ -321,9 +323,10 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
 
   @override
   Future<bool> openYoutubeSearch(String query) async {
-    final normalized = query.trim();
+    late final String normalized;
     try {
-      YoutubeDestination.searchUriFor(normalized);
+      normalized = YoutubeDestination.searchUriFor(query)
+          .queryParameters['search_query']!;
     } on FormatException {
       return false;
     }
@@ -331,6 +334,20 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
       return await channel.invokeMethod<bool>(
             'openYoutubeSearch',
             <String, Object?>{'query': normalized},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> openExternalBrowser(Uri uri) async {
+    if (!_isSupportedBrowserUri(uri)) return false;
+    try {
+      return await channel.invokeMethod<bool>(
+            'openExternalBrowser',
+            <String, Object?>{'url': uri.toString()},
           ) ??
           false;
     } catch (_) {
@@ -445,6 +462,18 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
     return ProgressCorrection.fromMap(row);
   }
 }
+
+bool _isSupportedBrowserUri(Uri uri) =>
+    uri.scheme.toLowerCase() == 'https' &&
+    uri.userInfo.isEmpty &&
+    uri.port == 443 &&
+    !uri.hasFragment &&
+    const {
+      'instagram.com',
+      'www.instagram.com',
+      'youtube.com',
+      'www.youtube.com',
+    }.contains(uri.host.toLowerCase());
 
 int _intValue(Object? value) => value is num ? value.toInt() : 0;
 

@@ -3,6 +3,8 @@ package com.heykakaa.rooko
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 class YoutubeDestinationUrlValidatorTest {
     @Test
@@ -46,6 +48,34 @@ class YoutubeDestinationUrlValidatorTest {
                 "https://youtube.com/shorts/Abcdef_1234",
             ),
         )
+    }
+
+    @Test
+    fun acceptsUnicodeAndPercentEncodedChannelHandlesButRejectsSeparatorsAndControls() {
+        val handle = "@हिंदी_किताबें"
+        val expected = "https://www.youtube.com/$handle"
+        assertEquals(
+            expected,
+            YoutubeDestinationUrlValidator.canonicalize(
+                "https://youtube.com/$handle",
+            ),
+        )
+        val encodedHandle = URLEncoder.encode(handle, StandardCharsets.UTF_8.name())
+            .replace("+", "%20")
+        assertEquals(
+            expected,
+            YoutubeDestinationUrlValidator.canonicalize(
+                "https://youtube.com/$encodedHandle",
+            ),
+        )
+        listOf("%2Fother", "%5Cother", "%00").forEach { suffix ->
+            assertNull(
+                suffix,
+                YoutubeDestinationUrlValidator.canonicalize(
+                    "https://youtube.com/@handle$suffix",
+                ),
+            )
+        }
     }
 
     @Test

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
@@ -218,10 +217,7 @@ class _HashtagShelfScreenState extends State<HashtagShelfScreen> {
                       var opened = false;
                       try {
                         opened = widget.openInBrowser == null
-                            ? await launchUrl(
-                                searchUri,
-                                mode: LaunchMode.inAppBrowserView,
-                              )
+                            ? false
                             : await widget.openInBrowser!(searchUri);
                       } catch (_) {
                         opened = false;

@@ -16,6 +16,7 @@ class PurposefulLaunchScreen extends StatelessWidget {
     required this.openYoutubeDestination,
     required this.openYoutubeSearch,
     required this.openYoutubeApp,
+    required this.openExternalBrowser,
     required this.onSuccessfulLaunch,
   });
 
@@ -25,6 +26,7 @@ class PurposefulLaunchScreen extends StatelessWidget {
   final Future<bool> Function(String url) openYoutubeDestination;
   final Future<bool> Function(String query) openYoutubeSearch;
   final Future<bool> Function() openYoutubeApp;
+  final Future<bool> Function(Uri uri) openExternalBrowser;
   final VoidCallback onSuccessfulLaunch;
 
   @override
@@ -66,6 +68,7 @@ class PurposefulLaunchScreen extends StatelessWidget {
                 builder: (_) => CreatorShelfScreen(
                   openInstagramProfile: openInstagramProfile,
                   openInstagramApp: openInstagramApp,
+                  openInBrowser: openExternalBrowser,
                   showOpenAppNormally: true,
                   onSuccessfulLaunch: onSuccessfulLaunch,
                 ),
@@ -83,6 +86,7 @@ class PurposefulLaunchScreen extends StatelessWidget {
                 builder: (_) => HashtagShelfScreen(
                   openInstagramHashtag: openInstagramHashtag,
                   openInstagramApp: openInstagramApp,
+                  openInBrowser: openExternalBrowser,
                   showOpenAppNormally: true,
                   onSuccessfulLaunch: onSuccessfulLaunch,
                 ),
@@ -101,6 +105,7 @@ class PurposefulLaunchScreen extends StatelessWidget {
                   openYoutubeDestination: openYoutubeDestination,
                   openYoutubeSearch: openYoutubeSearch,
                   openYoutubeApp: openYoutubeApp,
+                  openInBrowser: openExternalBrowser,
                   onSuccessfulLaunch: onSuccessfulLaunch,
                 ),
               ),

@@ -72,6 +72,33 @@ void main() {
     expect(find.text('Accessibility access'), findsOneWidget);
   });
 
+  testWidgets(
+    'Purposeful Launch returns to the Today destination after handoff',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await _pumpToday(tester, FakeTodayTrackingPlatform());
+
+      await tester.tap(find.byKey(const ValueKey('top-nav-settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('focus-tools-purposeful-launch')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('purposeful-launch-long-video')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('youtube-open-app')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Settings'), findsNothing);
+      expect(find.byKey(const ValueKey('top-nav-back')), findsNothing);
+    },
+  );
+
   testWidgets('first-run welcome closes once and stays dismissed', (
     tester,
   ) async {
@@ -125,9 +152,7 @@ void main() {
     expect(preferences.getBool('rooko_home_welcome_pending'), isFalse);
   });
 
-  testWidgets('tapping outside the welcome sheet dismisses it', (
-    tester,
-  ) async {
+  testWidgets('tapping outside the welcome sheet dismisses it', (tester) async {
     SharedPreferences.setMockInitialValues({
       'rooko_home_welcome_pending': true,
     });
@@ -618,6 +643,9 @@ class FakeTodayTrackingPlatform implements TrackingPlatform {
 
   @override
   Future<bool> openYoutubeSearch(String query) async => true;
+
+  @override
+  Future<bool> openExternalBrowser(Uri uri) async => true;
 
   @override
   Future<bool> openSupportedAppSettings(String appId) async => true;

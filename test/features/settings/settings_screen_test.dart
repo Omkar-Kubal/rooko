@@ -532,6 +532,9 @@ class FakeSettingsPlatform implements TrackingPlatform {
   Future<bool> openYoutubeSearch(String query) async => true;
 
   @override
+  Future<bool> openExternalBrowser(Uri uri) async => true;
+
+  @override
   Future<bool> openSupportedAppSettings(String appId) async => true;
 
   @override

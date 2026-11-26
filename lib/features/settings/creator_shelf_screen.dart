@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
@@ -185,10 +184,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                     var opened = false;
                     try {
                       opened = widget.openInBrowser == null
-                          ? await launchUrl(
-                              profileUri,
-                              mode: LaunchMode.inAppBrowserView,
-                            )
+                          ? false
                           : await widget.openInBrowser!(profileUri);
                     } catch (_) {
                       opened = false;

@@ -41,6 +41,23 @@ void main() {
       );
     });
 
+    test('accepts Unicode channel handles in raw and encoded paths', () {
+      final handle = '@हिंदी_किताबें';
+      final raw = YoutubeDestination.parse('https://youtube.com/$handle');
+      final encoded = YoutubeDestination.parse(
+        'https://youtube.com/${Uri.encodeComponent(handle)}',
+      );
+
+      expect(raw.url, 'https://www.youtube.com/$handle');
+      expect(encoded.url, raw.url);
+      for (final suffix in ['%2Fother', '%5Cother', '%00']) {
+        expect(
+          () => YoutubeDestination.parse('https://youtube.com/@handle$suffix'),
+          throwsFormatException,
+        );
+      }
+    });
+
     test('rejects malformed and deceptive destination URLs', () {
       for (final value in [
         'http://youtube.com/watch?v=Abcdef_1234',
@@ -71,9 +88,13 @@ void main() {
       final generated = YoutubeDestination.parse(
         'https://youtu.be/Abcdef_1234',
       );
+      final longPlaylist = YoutubeDestination.parse(
+        'https://youtube.com/playlist?list=${'x' * 128}',
+      );
 
       expect(labeled.label, 'My video');
       expect(generated.label, contains('Abcdef_1234'));
+      expect(longPlaylist.label.runes.length, 60);
       expect(
         () => YoutubeDestination.parse(
           'https://youtu.be/Abcdef_1234',
@@ -108,5 +129,17 @@ void main() {
       () => YoutubeDestination.searchUriFor('one\ntwo'),
       throwsFormatException,
     );
+    for (final invalid in [
+      '${' ' * 201}x',
+      'query\t',
+      '\nquery',
+      'query\u0085',
+    ]) {
+      expect(
+        () => YoutubeDestination.searchUriFor(invalid),
+        throwsFormatException,
+        reason: invalid,
+      );
+    }
   });
 }

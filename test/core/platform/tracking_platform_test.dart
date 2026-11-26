@@ -201,6 +201,53 @@ void main() {
     );
   });
 
+  test(
+    'opens a validated destination in a browser through the typed bridge',
+    () async {
+      MethodCall? received;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            received = call;
+            return true;
+          });
+
+      final opened = await platform.openExternalBrowser(
+        Uri.parse('https://www.youtube.com/results?search_query=fitness'),
+      );
+
+      expect(opened, isTrue);
+      expect(received?.method, 'openExternalBrowser');
+      expect(
+        (received?.arguments as Map<Object?, Object?>)['url'],
+        'https://www.youtube.com/results?search_query=fitness',
+      );
+    },
+  );
+
+  test(
+    'rejects invalid browser URLs without invoking the native channel',
+    () async {
+      var invocations = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            invocations++;
+            return true;
+          });
+
+      expect(
+        await platform.openExternalBrowser(
+          Uri.parse('https://youtube.com.evil.test/path'),
+        ),
+        isFalse,
+      );
+      expect(
+        await platform.openExternalBrowser(Uri.parse('http://instagram.com/a')),
+        isFalse,
+      );
+      expect(invocations, 0);
+    },
+  );
+
   test('rejects invalid YouTube destinations and searches without invoking channel', () async {
     var invocations = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -217,7 +264,11 @@ void main() {
     );
     expect(await platform.openYoutubeSearch('  '), isFalse);
     expect(await platform.openYoutubeSearch('one\ntwo'), isFalse);
+    expect(await platform.openYoutubeSearch('query\t'), isFalse);
+    expect(await platform.openYoutubeSearch('\nquery'), isFalse);
+    expect(await platform.openYoutubeSearch('query\u0085'), isFalse);
     expect(await platform.openYoutubeSearch('x' * 201), isFalse);
+    expect(await platform.openYoutubeSearch('${' ' * 201}x'), isFalse);
     expect(invocations, 0);
   });
 

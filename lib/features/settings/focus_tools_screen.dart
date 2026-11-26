@@ -16,6 +16,7 @@ class FocusToolsScreen extends StatelessWidget {
     required this.openYoutubeDestination,
     required this.openYoutubeSearch,
     required this.openYoutubeApp,
+    required this.openExternalBrowser,
     required this.onSuccessfulLaunch,
   });
 
@@ -25,6 +26,7 @@ class FocusToolsScreen extends StatelessWidget {
   final Future<bool> Function(String url) openYoutubeDestination;
   final Future<bool> Function(String query) openYoutubeSearch;
   final Future<bool> Function() openYoutubeApp;
+  final Future<bool> Function(Uri uri) openExternalBrowser;
   final VoidCallback onSuccessfulLaunch;
 
   @override
@@ -83,6 +85,7 @@ class FocusToolsScreen extends StatelessWidget {
                     openYoutubeDestination: openYoutubeDestination,
                     openYoutubeSearch: openYoutubeSearch,
                     openYoutubeApp: openYoutubeApp,
+                    openExternalBrowser: openExternalBrowser,
                     onSuccessfulLaunch: onSuccessfulLaunch,
                   ),
                 ),
@@ -117,6 +120,7 @@ class FocusToolsScreen extends StatelessWidget {
                 MaterialPageRoute<void>(
                   builder: (_) => CreatorShelfScreen(
                     openInstagramProfile: openInstagramProfile,
+                    openInBrowser: openExternalBrowser,
                   ),
                 ),
               ),
@@ -151,6 +155,7 @@ class FocusToolsScreen extends StatelessWidget {
                   builder: (_) => HashtagShelfScreen(
                     openInstagramHashtag: openInstagramHashtag,
                     openInstagramApp: openInstagramApp,
+                    openInBrowser: openExternalBrowser,
                   ),
                 ),
               ),

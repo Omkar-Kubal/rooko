@@ -90,17 +90,21 @@ class YoutubeDestination {
     return YoutubeDestination._(
       url: canonicalUrl,
       label: normalizedLabel == null || normalizedLabel.isEmpty
-          ? defaultLabel
+          ? _boundedLabel(defaultLabel)
           : normalizedLabel,
       kind: kind,
     );
   }
 
   static Uri searchUriFor(String query) {
+    if (query.runes.length > 200 ||
+        query.runes.any(
+          (rune) => rune < 0x20 || (rune >= 0x7f && rune <= 0x9f),
+        )) {
+      throw const FormatException('Enter a search up to 200 characters.');
+    }
     final normalized = query.trim();
-    if (normalized.isEmpty ||
-        normalized.runes.length > 200 ||
-        normalized.runes.any((rune) => rune < 0x20 || rune == 0x7f)) {
+    if (normalized.isEmpty) {
       throw const FormatException('Enter a search up to 200 characters.');
     }
     return Uri.https('www.youtube.com', '/results', {
@@ -116,5 +120,11 @@ class YoutubeDestination {
   };
   static final _videoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
   static final _playlistId = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
-  static final _channelPart = RegExp(r'^[A-Za-z0-9._-]{1,100}$');
+  static final _channelPart = RegExp(
+    r'^[\p{L}\p{M}\p{N}._-]{1,100}$',
+    unicode: true,
+  );
+
+  static String _boundedLabel(String label) =>
+      String.fromCharCodes(label.runes.take(60));
 }

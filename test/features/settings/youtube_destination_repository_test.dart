@@ -37,6 +37,23 @@ void main() {
     );
   });
 
+  test(
+    'persists and reloads a playlist with a generated bounded label',
+    () async {
+      final repository = YoutubeDestinationRepository();
+      final id = 'x' * 128;
+
+      expect(
+        await repository.add('https://youtube.com/playlist?list=$id'),
+        isTrue,
+      );
+
+      final reloaded = await YoutubeDestinationRepository().load();
+      expect(reloaded, hasLength(1));
+      expect(reloaded.single.label.runes.length, 60);
+    },
+  );
+
   test('edits and removes saved destinations', () async {
     final repository = YoutubeDestinationRepository();
     await repository.add('https://youtu.be/Abcdef_1234', label: 'Old');

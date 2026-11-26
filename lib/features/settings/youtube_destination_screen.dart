@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
@@ -148,53 +147,55 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.x4,
-            AppSpacing.x2,
-            AppSpacing.x4,
-            AppSpacing.x6,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'YouTube couldn’t open this destination',
-                style: AppTypography.sectionTitle,
-              ),
-              const SizedBox(height: AppSpacing.x2),
-              SelectableText(
-                uri.toString(),
-                key: const ValueKey('youtube-destination-link'),
-                style: AppTypography.body,
-              ),
-              if (browserUnavailable) ...[
-                const SizedBox(height: AppSpacing.x2),
+        builder: (sheetContext, setSheetState) => SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x4,
+              AppSpacing.x2,
+              AppSpacing.x4,
+              AppSpacing.x6,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  'No browser could open this link.',
-                  style: AppTypography.supporting,
+                  'YouTube couldn’t open this destination',
+                  style: AppTypography.sectionTitle,
+                ),
+                const SizedBox(height: AppSpacing.x2),
+                SelectableText(
+                  uri.toString(),
+                  key: const ValueKey('youtube-destination-link'),
+                  style: AppTypography.body,
+                ),
+                if (browserUnavailable) ...[
+                  const SizedBox(height: AppSpacing.x2),
+                  Text(
+                    'No browser could open this link.',
+                    style: AppTypography.supporting,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.x3),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('youtube-destination-open-browser'),
+                    onPressed: () async {
+                      final opened = await _openInBrowser(uri);
+                      if (!sheetContext.mounted) return;
+                      if (opened) {
+                        Navigator.pop(sheetContext);
+                        _successfulLaunch();
+                      } else {
+                        setSheetState(() => browserUnavailable = true);
+                      }
+                    },
+                    child: const Text('Open in browser'),
+                  ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.x3),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const ValueKey('youtube-destination-open-browser'),
-                  onPressed: () async {
-                    final opened = await _openInBrowser(uri);
-                    if (!sheetContext.mounted) return;
-                    if (opened) {
-                      Navigator.pop(sheetContext);
-                      _successfulLaunch();
-                    } else {
-                      setSheetState(() => browserUnavailable = true);
-                    }
-                  },
-                  child: const Text('Open in browser'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -262,7 +263,7 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
   Future<bool> _openInBrowser(Uri uri) async {
     try {
       return widget.openInBrowser == null
-          ? await launchUrl(uri, mode: LaunchMode.inAppBrowserView)
+          ? false
           : await widget.openInBrowser!(uri);
     } catch (_) {
       return false;
@@ -410,7 +411,6 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
                     key: const ValueKey('youtube-search-field'),
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
-                    maxLength: 200,
                     decoration: const InputDecoration(
                       labelText: 'Search YouTube',
                       hintText: 'Search videos, channels, or playlists',

@@ -24,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onSelectedAppIdsChanged,
     required this.appearance,
     required this.onAppearanceChanged,
+    this.onReturnToToday,
     this.launchPrivacyPolicy,
   });
 
@@ -32,6 +33,7 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function(Set<String> appIds) onSelectedAppIdsChanged;
   final AppAppearance appearance;
   final ValueChanged<AppAppearance> onAppearanceChanged;
+  final VoidCallback? onReturnToToday;
   final PrivacyPolicyLauncher? launchPrivacyPolicy;
 
   @override
@@ -361,11 +363,17 @@ class _SettingsScreenState extends State<SettingsScreen>
           openYoutubeSearch: widget.trackingPlatform.openYoutubeSearch,
           openYoutubeApp: () =>
               widget.trackingPlatform.openSupportedApp('youtube'),
-          onSuccessfulLaunch: () =>
-              Navigator.of(context).popUntil((route) => route.isFirst),
+          openExternalBrowser: widget.trackingPlatform.openExternalBrowser,
+          onSuccessfulLaunch: _returnToTodayAfterHandoff,
         ),
       ),
     );
+  }
+
+  void _returnToTodayAfterHandoff() {
+    final returnToToday = widget.onReturnToToday;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    returnToToday?.call();
   }
 
   Future<void> _showHelpAndFeedback() async {

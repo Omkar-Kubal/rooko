@@ -9,7 +9,6 @@ import java.util.Locale
 internal object YoutubeDestinationUrlValidator {
     private val videoId = Regex("^[A-Za-z0-9_-]{11}$")
     private val playlistId = Regex("^[A-Za-z0-9_-]{1,128}$")
-    private val channelPart = Regex("^[A-Za-z0-9._-]{1,100}$")
     private val hosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
 
     fun canonicalize(value: String?): String? {
@@ -26,7 +25,7 @@ internal object YoutubeDestinationUrlValidator {
         if (host !in hosts) return null
 
         val rawPath = uri.rawPath ?: return null
-        if (!rawPath.startsWith('/') || '%' in rawPath) return null
+        if (!rawPath.startsWith('/')) return null
         val segments = rawPath.split('/').drop(1).toMutableList()
         if (segments.lastOrNull().orEmpty().isEmpty()) segments.removeAt(segments.lastIndex)
         if (segments.isEmpty() || segments.any(String::isEmpty)) return null
@@ -47,14 +46,14 @@ internal object YoutubeDestinationUrlValidator {
                 "https://www.youtube.com/playlist?list=$id"
             }
 
-            segments.size == 1 && segments.single().startsWith('@') -> {
-                val handle = segments.single().drop(1)
-                if (!channelPart.matches(handle)) return null
+            segments.size == 1 && decodePathSegment(segments.single())?.startsWith('@') == true -> {
+                val handle = decodePathSegment(segments.single())!!.drop(1)
+                if (!isValidChannelPart(handle)) return null
                 "https://www.youtube.com/@$handle"
             }
 
             segments.size == 2 && segments.first() in setOf("channel", "c", "user") &&
-                channelPart.matches(segments.last()) ->
+                isValidChannelPart(segments.last()) ->
                 "https://www.youtube.com/${segments.joinToString("/")}"
 
             else -> null
@@ -73,5 +72,30 @@ internal object YoutubeDestinationUrlValidator {
                 URLDecoder.decode(pair.getOrElse(1) { "" }, StandardCharsets.UTF_8.name())
             }.getOrNull()
         }
+    }
+
+    private fun decodePathSegment(segment: String): String? = runCatching {
+        URLDecoder.decode(segment.replace("+", "%2B"), StandardCharsets.UTF_8.name())
+    }.getOrNull()
+
+    private fun isValidChannelPart(value: String): Boolean {
+        val codePointCount = value.codePointCount(0, value.length)
+        if (codePointCount !in 1..100) return false
+        var index = 0
+        while (index < value.length) {
+            val codePoint = value.codePointAt(index)
+            val type = Character.getType(codePoint)
+            val isNumber = type == Character.DECIMAL_DIGIT_NUMBER.toInt() ||
+                type == Character.LETTER_NUMBER.toInt() ||
+                type == Character.OTHER_NUMBER.toInt()
+            val isMark = type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
+            if (!Character.isLetter(codePoint) && !isNumber && !isMark &&
+                codePoint !in setOf('.'.code, '_'.code, '-'.code)
+            ) return false
+            index += Character.charCount(codePoint)
+        }
+        return true
     }
 }

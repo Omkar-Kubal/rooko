@@ -130,6 +130,35 @@ void main() {
     expect(successfulLaunches, 1);
   });
 
+  testWidgets('rejects an overlong search without handing it off', (
+    tester,
+  ) async {
+    var appAttempts = 0;
+    var browserAttempts = 0;
+    await _pumpScreen(
+      tester,
+      openYoutubeSearch: (_) async {
+        appAttempts++;
+        return true;
+      },
+      openInBrowser: (_) async {
+        browserAttempts++;
+        return true;
+      },
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('youtube-search-field')),
+      'x' * 201,
+    );
+    await tester.tap(find.byKey(const ValueKey('youtube-search-button')));
+    await tester.pumpAndSettle();
+
+    expect(appAttempts, 0);
+    expect(browserAttempts, 0);
+    expect(find.text('Enter a search up to 200 characters.'), findsOneWidget);
+  });
+
   testWidgets('offers browser fallback after destination handoff failure', (
     tester,
   ) async {
@@ -148,7 +177,15 @@ void main() {
       onSuccessfulLaunch: () => successfulLaunches++,
     );
 
-    await tester.tap(find.byKey(const ValueKey('youtube-destination-open-0')));
+    final destinationButton = find.byKey(
+      const ValueKey('youtube-destination-open-0'),
+    );
+    await tester.scrollUntilVisible(
+      destinationButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(destinationButton);
     await tester.pumpAndSettle();
     expect(find.text('YouTube couldn’t open this destination'), findsOneWidget);
     expect(
@@ -205,6 +242,56 @@ void main() {
     expect(successfulLaunches, 1);
   });
 
+  testWidgets('long destination fallback stays reachable at 200% text', (
+    tester,
+  ) async {
+    final id = 'x' * 128;
+    final repository = YoutubeDestinationRepository();
+    await repository.add(
+      'https://www.youtube.com/playlist?list=$id',
+      label: 'Long playlist',
+    );
+    var browserAttempts = 0;
+    await _pumpScreen(
+      tester,
+      viewportSize: const Size(360, 680),
+      textScaler: const TextScaler.linear(2),
+      repository: repository,
+      openYoutubeDestination: (_) async => false,
+      openInBrowser: (_) async {
+        browserAttempts++;
+        return false;
+      },
+    );
+
+    final destinationButton = find.byKey(
+      const ValueKey('youtube-destination-open-0'),
+    );
+    await tester.scrollUntilVisible(
+      destinationButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(destinationButton);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final browserButton = find.byKey(
+      const ValueKey('youtube-destination-open-browser'),
+    );
+    await tester.scrollUntilVisible(
+      browserButton,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(browserButton);
+    await tester.pumpAndSettle();
+
+    expect(browserAttempts, 1);
+    expect(find.text('No browser could open this link.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('calls successful-launch callback only after accepted handoff', (
     tester,
   ) async {
@@ -234,20 +321,29 @@ Future<void> _pumpScreen(
   Future<bool> Function()? openYoutubeApp,
   Future<bool> Function(Uri uri)? openInBrowser,
   VoidCallback? onSuccessfulLaunch,
+  Size viewportSize = const Size(432, 960),
+  TextScaler? textScaler,
 }) async {
-  tester.view.physicalSize = const Size(432, 960);
+  tester.view.physicalSize = viewportSize;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
-      home: YoutubeDestinationScreen(
-        repository: repository,
-        openYoutubeDestination: openYoutubeDestination ?? (_) async => true,
-        openYoutubeSearch: openYoutubeSearch ?? (_) async => true,
-        openYoutubeApp: openYoutubeApp ?? () async => true,
-        openInBrowser: openInBrowser ?? (_) async => true,
-        onSuccessfulLaunch: onSuccessfulLaunch,
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: textScaler ?? MediaQuery.textScalerOf(context),
+          ),
+          child: YoutubeDestinationScreen(
+            repository: repository,
+            openYoutubeDestination: openYoutubeDestination ?? (_) async => true,
+            openYoutubeSearch: openYoutubeSearch ?? (_) async => true,
+            openYoutubeApp: openYoutubeApp ?? () async => true,
+            openInBrowser: openInBrowser ?? (_) async => true,
+            onSuccessfulLaunch: onSuccessfulLaunch,
+          ),
+        ),
       ),
     ),
   );

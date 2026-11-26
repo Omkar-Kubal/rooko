@@ -3,6 +3,7 @@ package com.heykakaa.rooko
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -164,6 +165,10 @@ class MainActivity : FlutterActivity() {
 
             "openYoutubeSearch" -> {
                 result.success(openYoutubeSearch(call.argument<String>("query")))
+            }
+
+            "openExternalBrowser" -> {
+                result.success(openExternalBrowser(call.argument<String>("url")))
             }
 
             "openSupportedAppSettings" -> {
@@ -386,6 +391,54 @@ class MainActivity : FlutterActivity() {
                 .setPackage(YOUTUBE_PACKAGE)
             if (intent.resolveActivity(packageManager) == null) return false
             startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openExternalBrowser(url: String?): Boolean {
+        val canonicalUrl = ExternalBrowserUrlValidator.canonicalize(url) ?: return false
+        val uri = Uri.parse(canonicalUrl)
+        val browserDiscovery = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_APP_BROWSER)
+        val browserPackages = packageManager.queryIntentActivities(
+            browserDiscovery,
+            PackageManager.MATCH_DEFAULT_ONLY,
+        ).mapNotNull { it.activityInfo?.packageName }.distinct()
+        if (browserPackages.isEmpty()) return false
+
+        val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val resolvedPackage = packageManager.resolveActivity(
+            viewIntent,
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
+        if (resolvedPackage != null && resolvedPackage in browserPackages) {
+            return try {
+                startActivity(Intent(viewIntent).setPackage(resolvedPackage))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        val browserIntents = browserPackages.mapNotNull { packageName ->
+            val explicitIntent = Intent(viewIntent).setPackage(packageName)
+            explicitIntent.takeIf { it.resolveActivity(packageManager) != null }
+        }
+        if (browserIntents.isEmpty()) return false
+        return try {
+            if (browserIntents.size == 1) {
+                startActivity(browserIntents.single())
+            } else {
+                val chooser = Intent.createChooser(browserIntents.first(), "Open in browser")
+                chooser.putParcelableArrayListExtra(
+                    Intent.EXTRA_INITIAL_INTENTS,
+                    ArrayList(browserIntents.drop(1)),
+                )
+                startActivity(chooser)
+            }
             true
         } catch (_: Exception) {
             false
