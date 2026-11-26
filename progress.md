@@ -1,10 +1,11 @@
 # Rooko project progress
 
-## Purposeful Launch planning (2026-11-25)
+## Purposeful Launch implementation (2026-11-26)
 
-- The user approved the Purposeful Launch design. PRD §4.4's flow remains the basis: choose Creator, Hashtag, or Long video; select a saved destination or enter a search; open the corresponding app. Implementation planning is now in progress; no app code or PRD/SRS requirement changes have started.
+- The user approved the Purposeful Launch design and plan, then requested implementation. PRD §4.4's flow remains the basis: choose Creator, Hashtag, or Long video; select a saved destination or enter a search; open the corresponding app. Implementation is now in progress.
 - Approved design: entry from Settings → Focus tools; reuse Creator/Hashtag shelf data and launch behavior; add locally saved YouTube video/channel/playlist destinations and transient searches; leave Today and the Shorts guard unchanged. Valid `youtu.be/<id>` video links are accepted, `/shorts/` paths rejected, and a failed YouTube search handoff may open the transient search URL in a browser without saving the query.
-- Design: [Purposeful Launch design](docs/superpowers/specs/2026-11-25-purposeful-launch-design.md). Work is on branch `codex/purposeful-launch`, based on `origin/main` (`9f917c1`). Implementation is gated on review of the written implementation plan.
+- Design and plan: [Purposeful Launch design](docs/superpowers/specs/2026-11-25-purposeful-launch-design.md) and [implementation plan](docs/superpowers/plans/2026-11-25-purposeful-launch.md). Work is on branch `codex/purposeful-launch`, based on `origin/main` (`9f917c1`). Plan ledger: `.superpowers/sdd/2026-11-25-purposeful-launch/progress.md`.
+- Completed Tasks 1–2: strict YouTube destination parsing, ordered local preferences, typed Flutter–Kotlin YouTube destination/search intents, and Dart/Kotlin regression tests. Focused Flutter tests pass (model/repository 9, bridge 18); targeted Android validator tests pass. Android Gradle commands need `JAVA_HOME` set to Android Studio JBR and `JAVA_TOOL_OPTIONS=-Dorg.sqlite.tmpdir=<workspace>/build/sqlite-tmp` because the configured Windows temp directory is unusable by Room's KSP verifier.
 
 ## Hashtag shelf implementation (2026-11-25)
 

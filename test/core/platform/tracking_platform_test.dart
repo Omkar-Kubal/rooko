@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rooko/core/models/youtube_destination.dart';
 import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
 
@@ -158,6 +159,64 @@ void main() {
       (received?.arguments as Map<Object?, Object?>)['tag'],
       'हिंदी_किताबें',
     );
+  });
+
+  test('opens a canonical YouTube destination through the typed bridge', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          received = call;
+          return true;
+        });
+
+    final opened = await platform.openYoutubeDestination(
+      'https://youtu.be/Abcdef_1234?si=tracking',
+    );
+
+    expect(opened, isTrue);
+    expect(received?.method, 'openYoutubeDestination');
+    expect(
+      (received?.arguments as Map<Object?, Object?>)['url'],
+      'https://www.youtube.com/watch?v=Abcdef_1234',
+    );
+  });
+
+  test('opens a YouTube search through the typed bridge', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          received = call;
+          return true;
+        });
+
+    final opened = await platform.openYoutubeSearch('  हिंदी & fitness  ');
+
+    expect(opened, isTrue);
+    expect(received?.method, 'openYoutubeSearch');
+    expect(
+      (received?.arguments as Map<Object?, Object?>)['query'],
+      'हिंदी & fitness',
+    );
+  });
+
+  test('rejects invalid YouTube destinations and searches without invoking channel', () async {
+    var invocations = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          invocations++;
+          return true;
+        });
+
+    expect(
+      await platform.openYoutubeDestination(
+        'https://youtube.com.evil.test/watch?v=Abcdef_1234',
+      ),
+      isFalse,
+    );
+    expect(await platform.openYoutubeSearch('  '), isFalse);
+    expect(await platform.openYoutubeSearch('one\ntwo'), isFalse);
+    expect(await platform.openYoutubeSearch('x' * 201), isFalse);
+    expect(invocations, 0);
   });
 
   test('rejects an invalid hashtag without calling the native bridge', () async {

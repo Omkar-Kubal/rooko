@@ -4,6 +4,7 @@ import '../models/creator_profile.dart';
 import '../models/instagram_hashtag.dart';
 import '../models/progress.dart';
 import '../models/supported_app.dart';
+import '../models/youtube_destination.dart';
 
 enum TrackingConfidence { confirmed, estimated }
 
@@ -197,6 +198,10 @@ abstract interface class TrackingPlatform {
 
   Future<bool> openInstagramHashtag(String tag);
 
+  Future<bool> openYoutubeDestination(String url);
+
+  Future<bool> openYoutubeSearch(String query);
+
   Future<bool> openSupportedAppSettings(String appId);
 
   Future<bool> openSupportEmail(SupportEmailKind kind);
@@ -297,6 +302,48 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
           <String, Object?>{'tag': normalizedTag},
         ) ??
         false;
+  }
+
+  @override
+  Future<bool> openYoutubeDestination(String url) async {
+    final destination = _parseYoutubeDestination(url);
+    if (destination == null) return false;
+    try {
+      return await channel.invokeMethod<bool>(
+            'openYoutubeDestination',
+            <String, Object?>{'url': destination.url},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> openYoutubeSearch(String query) async {
+    final normalized = query.trim();
+    try {
+      YoutubeDestination.searchUriFor(normalized);
+    } on FormatException {
+      return false;
+    }
+    try {
+      return await channel.invokeMethod<bool>(
+            'openYoutubeSearch',
+            <String, Object?>{'query': normalized},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  YoutubeDestination? _parseYoutubeDestination(String url) {
+    try {
+      return YoutubeDestination.parse(url);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override

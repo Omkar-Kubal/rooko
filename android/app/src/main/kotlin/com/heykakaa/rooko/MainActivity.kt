@@ -158,6 +158,14 @@ class MainActivity : FlutterActivity() {
                 result.success(openInstagramHashtag(call.argument<String>("tag")))
             }
 
+            "openYoutubeDestination" -> {
+                result.success(openYoutubeDestination(call.argument<String>("url")))
+            }
+
+            "openYoutubeSearch" -> {
+                result.success(openYoutubeSearch(call.argument<String>("query")))
+            }
+
             "openSupportedAppSettings" -> {
                 result.success(openSupportedAppSettings(call.argument<String>("appId")))
             }
@@ -358,6 +366,32 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
+    private fun openYoutubeDestination(url: String?): Boolean {
+        val canonicalUrl = YoutubeDestinationUrlValidator.canonicalize(url) ?: return false
+        return openYoutubeUri(Uri.parse(canonicalUrl))
+    }
+
+    private fun openYoutubeSearch(query: String?): Boolean {
+        val normalizedQuery = YoutubeSearchQueryValidator.normalize(query) ?: return false
+        val searchUri = Uri.parse("https://www.youtube.com/results")
+            .buildUpon()
+            .appendQueryParameter("search_query", normalizedQuery)
+            .build()
+        return openYoutubeUri(searchUri)
+    }
+
+    private fun openYoutubeUri(uri: Uri): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+                .setPackage(YOUTUBE_PACKAGE)
+            if (intent.resolveActivity(packageManager) == null) return false
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun openSupportedAppSettings(appId: String?): Boolean {
         val targetPackage = when (appId) {
             "instagram" -> "com.instagram.android"
@@ -533,6 +567,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         private const val SPLASH_SCREEN_MIN_DURATION_MILLIS = 1_500L
+        private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
         const val ITEM_IDENTITY_SALT_KEY = "item_identity_salt"
         const val PROGRESS_SCHEMA_VERSION = 1

@@ -84,6 +84,10 @@ Commit: `feat: add local YouTube destination storage`
 - Create: `android/app/src/test/kotlin/com/heykakaa/rooko/YoutubeDestinationUrlValidatorTest.kt`
 - Create: `android/app/src/test/kotlin/com/heykakaa/rooko/YoutubeSearchQueryValidatorTest.kt`
 - Test: `test/core/platform/tracking_platform_test.dart`
+- Modify: `test/features/today/today_home_screen_test.dart` (tracking platform fake)
+- Modify: `test/features/progress/progress_screen_test.dart` (tracking platform fake)
+- Modify: `test/features/onboarding/app_flow_screen_test.dart` (tracking platform fake)
+- Modify: `test/features/settings/settings_screen_test.dart` (tracking platform fake)
 
 **Interfaces:**
 - Adds `TrackingPlatform.openYoutubeDestination(String url) -> Future<bool>` and `openYoutubeSearch(String query) -> Future<bool>`.
@@ -91,34 +95,34 @@ Commit: `feat: add local YouTube destination storage`
 - `YoutubeDestinationUrlValidator.canonicalize(String url) -> String?` revalidates canonical URL host/path/ID before intent dispatch.
 - `YoutubeSearchQueryValidator.normalize(String? query) -> String?` trims, rejects blank/control-containing/over-200-code-point input, and supplies only the transient normalized query to the Intent builder.
 
-- [ ] **Step 1: Add Dart bridge tests**
+- [x] **Step 1: Add Dart bridge tests**
   - `test('opens a canonical YouTube destination through the typed bridge')` asserts method `openYoutubeDestination` and its normalized `url` argument.
   - `test('opens a YouTube search through the typed bridge')` asserts method `openYoutubeSearch` and its trimmed `query` argument.
   - `test('rejects invalid destinations and search queries without invoking the channel')` asserts no native call for invalid URLs, empty text, control characters, or queries over 200 code points.
-- [ ] **Step 2: Add Kotlin validator tests**
+- [x] **Step 2: Add Kotlin validator tests**
   - `acceptsExactHttpsHostsAndSupportedRoutes` asserts accepted video, playlist, and channel URLs.
   - `acceptsYoutuBeButRejectsShortsRoutes` asserts the short video host is allowed and `/shorts/` is denied.
   - `rejectsUnsafeOrMalformedUrls` asserts HTTP, credentials, ports, fragments, lookalike hosts, unknown paths, and malformed identifiers are denied.
   - `YoutubeSearchQueryValidatorTest.acceptsTrimmedUnicodeSearchText` asserts ordinary and Unicode queries stay intact after trimming; `rejectsBlankControlAndOverlongSearchText` asserts those values fail validation.
-- [ ] **Step 3: Run focused tests and confirm they fail for missing bridge methods**
+- [x] **Step 3: Run focused tests and confirm they fail for missing bridge methods**
 
 Run: `flutter test test/core/platform/tracking_platform_test.dart`
 
 Expected: FAIL for the new calls until the bridge is implemented.
-- [ ] **Step 4: Implement typed Flutter methods**
+- [x] **Step 4: Implement typed Flutter methods**
   - Revalidate with the Dart model, invoke the matching native method with only `url` or `query`, and return false on platform-channel errors.
-- [ ] **Step 5: Implement Kotlin validation and intents**
+- [x] **Step 5: Implement Kotlin validation and intents**
   - Revalidate destination URLs before constructing an `ACTION_VIEW` intent explicitly restricted to `com.google.android.youtube`.
   - Validate search text through `YoutubeSearchQueryValidator`, build the URI with `Uri.Builder().appendQueryParameter("search_query", query)`, and target YouTube explicitly.
   - Return false for invalid input, missing target activity, or caught launch failure. Add no permissions and no query/content logs.
-- [ ] **Step 6: Run focused Dart and Kotlin tests**
+- [x] **Step 6: Run focused Dart and Kotlin tests**
 
 Run: `flutter test test/core/platform/tracking_platform_test.dart`
 
 Run from the `android/` directory: `gradlew.bat :app:testDebugUnitTest --tests com.heykakaa.rooko.YoutubeDestinationUrlValidatorTest --tests com.heykakaa.rooko.YoutubeSearchQueryValidatorTest`
 
 Expected: PASS.
-- [ ] **Step 7: Commit the platform bridge task**
+- [x] **Step 7: Commit the platform bridge task**
 
 Commit: `feat: open YouTube destinations through typed bridge`
 

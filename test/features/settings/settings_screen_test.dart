@@ -507,6 +507,12 @@ class FakeSettingsPlatform implements TrackingPlatform {
   Future<bool> openInstagramHashtag(String tag) async => true;
 
   @override
+  Future<bool> openYoutubeDestination(String url) async => true;
+
+  @override
+  Future<bool> openYoutubeSearch(String query) async => true;
+
+  @override
   Future<bool> openSupportedAppSettings(String appId) async => true;
 
   @override
