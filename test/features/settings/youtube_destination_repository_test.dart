@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rooko/core/models/youtube_destination.dart';
 import 'package:rooko/features/settings/youtube_destination_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -68,6 +67,9 @@ void main() {
     final loaded = await YoutubeDestinationRepository().load();
 
     expect(loaded.map((item) => item.label), ['First', 'Second']);
-    expect(loaded.every((item) => item is YoutubeDestination), isTrue);
+    expect(loaded.map((item) => item.url), [
+      'https://www.youtube.com/watch?v=Abcdef_1234',
+      'https://www.youtube.com/watch?v=Zyxwvu_9876',
+    ]);
   });
 }

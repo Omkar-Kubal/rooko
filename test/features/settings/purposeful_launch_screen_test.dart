@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rooko/core/platform/tracking_platform.dart';
 import 'package:rooko/features/settings/creator_shelf_repository.dart';
 import 'package:rooko/features/settings/creator_shelf_screen.dart';
 import 'package:rooko/features/settings/focus_tools_screen.dart';
 import 'package:rooko/features/settings/hashtag_shelf_repository.dart';
 import 'package:rooko/features/settings/hashtag_shelf_screen.dart';
-import 'package:rooko/features/settings/purposeful_launch_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

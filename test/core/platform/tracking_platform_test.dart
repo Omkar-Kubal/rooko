@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rooko/core/models/youtube_destination.dart';
 import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
 
@@ -161,25 +160,28 @@ void main() {
     );
   });
 
-  test('opens a canonical YouTube destination through the typed bridge', () async {
-    MethodCall? received;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          received = call;
-          return true;
-        });
+  test(
+    'opens a canonical YouTube destination through the typed bridge',
+    () async {
+      MethodCall? received;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            received = call;
+            return true;
+          });
 
-    final opened = await platform.openYoutubeDestination(
-      'https://youtu.be/Abcdef_1234?si=tracking',
-    );
+      final opened = await platform.openYoutubeDestination(
+        'https://youtu.be/Abcdef_1234?si=tracking',
+      );
 
-    expect(opened, isTrue);
-    expect(received?.method, 'openYoutubeDestination');
-    expect(
-      (received?.arguments as Map<Object?, Object?>)['url'],
-      'https://www.youtube.com/watch?v=Abcdef_1234',
-    );
-  });
+      expect(opened, isTrue);
+      expect(received?.method, 'openYoutubeDestination');
+      expect(
+        (received?.arguments as Map<Object?, Object?>)['url'],
+        'https://www.youtube.com/watch?v=Abcdef_1234',
+      );
+    },
+  );
 
   test('opens a YouTube search through the typed bridge', () async {
     MethodCall? received;
@@ -219,17 +221,20 @@ void main() {
     expect(invocations, 0);
   });
 
-  test('rejects an invalid hashtag without calling the native bridge', () async {
-    var invoked = false;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          invoked = true;
-          return true;
-        });
+  test(
+    'rejects an invalid hashtag without calling the native bridge',
+    () async {
+      var invoked = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            invoked = true;
+            return true;
+          });
 
-    expect(await platform.openInstagramHashtag('two words'), isFalse);
-    expect(invoked, isFalse);
-  });
+      expect(await platform.openInstagramHashtag('two words'), isFalse);
+      expect(invoked, isFalse);
+    },
+  );
 
   test(
     'persists affirmative consent before requesting Android access',
