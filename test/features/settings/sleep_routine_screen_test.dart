@@ -75,9 +75,8 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(2),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
         home: const SleepRoutineScreen(),
@@ -87,11 +86,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
-      find.text('Enable schedule'),
+      find.text('Schedule on'),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Enable schedule'), findsOneWidget);
+    expect(find.text('Schedule on'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Save changes'),
       300,
@@ -121,10 +120,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Feed recognition is estimated for this version.'),
-      findsOneWidget,
-    );
+    expect(find.text('Estimated recognition'), findsOneWidget);
   });
 
   testWidgets('a canceled night is named in the status line', (tester) async {
@@ -140,10 +136,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Tonight’s pause is canceled. Your weekly schedule stays on.'),
-      findsOneWidget,
-    );
+    expect(find.text('Tonight’s pause is canceled'), findsOneWidget);
   });
 }
 

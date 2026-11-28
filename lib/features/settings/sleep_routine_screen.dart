@@ -428,112 +428,29 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
             _schedule.endMinuteOfDay ~/ 60,
             _schedule.endMinuteOfDay % 60,
           );
+    final canceled =
+        snapshot?.schedule.enabled == true &&
+        snapshot?.status == SleepRoutineStatus.cancelledTonight;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.x4,
+        AppSpacing.x6,
         AppSpacing.x2,
-        AppSpacing.x4,
+        AppSpacing.x6,
         AppSpacing.x8,
       ),
       children: [
-        Semantics(
-          liveRegion: true,
-          child: Card(
-            color: colors.surfaceContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.x4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_statusText(_snapshot), style: AppTypography.body),
-                  if (_snapshot?.schedule.enabled == true &&
-                      _snapshot?.status ==
-                          SleepRoutineStatus.needsAccessibility) ...[
-                    const SizedBox(height: AppSpacing.x2),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurface,
-                      ),
-                      onPressed: _openAccessibilitySettings,
-                      child: const Text('Open Accessibility settings'),
-                    ),
-                  ],
-                ],
-              ),
+        _hero(colors, canceled: canceled, previewStart: previewStart),
+        const SizedBox(height: AppSpacing.x6),
+        _scheduleSwitch(colors, canceled: canceled),
+        if (_snapshot?.schedule.enabled == true &&
+            _snapshot?.status == SleepRoutineStatus.needsAccessibility)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: _openAccessibilitySettings,
+              child: const Text('Open Accessibility settings'),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        Text('Pause short-form feeds from', style: AppTypography.cardTitle),
-        const SizedBox(height: AppSpacing.x2),
-        _targetTile(
-          'instagram',
-          'Instagram',
-          'assets/supported-app-icons/instagram.png',
-        ),
-        _targetTile(
-          'youtube',
-          'YouTube Shorts',
-          'assets/supported-app-icons/youtube-shorts.png',
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        Text('Days', style: AppTypography.cardTitle),
-        const SizedBox(height: AppSpacing.x2),
-        Wrap(
-          spacing: AppSpacing.x2,
-          runSpacing: AppSpacing.x2,
-          children: [
-            for (var day = 1; day <= 7; day++)
-              FilterChip(
-                label: Text(_weekdayLabels[day - 1]),
-                tooltip: _fullWeekday(day),
-                selected: _schedule.weekdays.contains(day),
-                // The filled, outline-free selected style marks the day; a
-                // checkmark widened the chip and wrapped it to a new row.
-                showCheckmark: false,
-                onSelected: (selected) => _toggleWeekday(day, selected),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        Text('Schedule', style: AppTypography.cardTitle),
-        const SizedBox(height: AppSpacing.x2),
-        Card(
-          color: colors.surfaceContainer,
-          child: Column(
-            children: [
-              _timeTile('Start', _schedule.startMinuteOfDay, start: true),
-              const Divider(height: 1, indent: 64),
-              _timeTile('End', _schedule.endMinuteOfDay, start: false),
-            ],
-          ),
-        ),
-        if (previewStart != null && previewEnd != null) ...[
-          const SizedBox(height: AppSpacing.x3),
-          Text(
-            'Next: ${_formatDay(previewStart)} ${_formatTime(previewStart)} – ${_formatDay(previewEnd)} ${_formatTime(previewEnd)}',
-            style: AppTypography.supporting.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.x3),
-        Text(
-          'Cancel tonight skips only that scheduled occurrence. Future weeks stay scheduled.',
-          style: AppTypography.supporting.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.x3),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Enable schedule'),
-          subtitle: const Text(
-            'Pauses only a recognized Reels or Shorts feed.',
-          ),
-          value: _schedule.enabled,
-          onChanged: _busy ? null : _toggleEnabled,
-        ),
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.x2),
           Semantics(
@@ -544,65 +461,331 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
             ),
           ),
         ],
+        const SizedBox(height: AppSpacing.x6),
+        _sectionLabel('Pause feeds from', colors),
+        const SizedBox(height: AppSpacing.x1),
+        _targetTile(
+          'instagram',
+          'Instagram Reels',
+          'assets/supported-app-icons/instagram.png',
+        ),
+        _targetTile(
+          'youtube',
+          'YouTube Shorts',
+          'assets/supported-app-icons/youtube-shorts.png',
+        ),
+        const SizedBox(height: AppSpacing.x4),
+        _sectionLabel('Days', colors),
         const SizedBox(height: AppSpacing.x3),
-        FilledButton(
-          onPressed: _busy ? null : _saveChanges,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Save changes'),
+        Row(
+          children: [
+            for (var day = 1; day <= 7; day++) ...[
+              if (day > 1) const SizedBox(width: 6),
+              Expanded(child: _dayToggle(day, colors)),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.x6),
+        _sectionLabel('Time', colors),
+        const SizedBox(height: AppSpacing.x3),
+        Row(
+          children: [
+            Expanded(
+              child: _timeTile(
+                'Starts',
+                _schedule.startMinuteOfDay,
+                start: true,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.x3),
+            Expanded(
+              child: _timeTile('Ends', _schedule.endMinuteOfDay, start: false),
+            ),
+          ],
+        ),
+        if (previewStart != null && previewEnd != null && !canceled) ...[
+          const SizedBox(height: AppSpacing.x3),
+          Text(
+            'Next: ${_formatDay(previewStart)} ${_formatTime(previewStart)} – ${_formatDay(previewEnd)} ${_formatTime(previewEnd)}',
+            textAlign: TextAlign.center,
+            style: AppTypography.supporting.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.x6),
+        Text(
+          canceled ? 'Turning the schedule off and on restores tonight.' : 'Cancel tonight skips one night. Your weekly schedule stays on.',
+          textAlign: TextAlign.center,
+          style: AppTypography.supporting.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.x3),
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.onSurface,
+              foregroundColor: colors.surface,
+              disabledBackgroundColor: colors.onSurface.withValues(alpha: 0.38),
+              shape: const StadiumBorder(),
+              textStyle: AppTypography.button,
+            ),
+            onPressed: _busy ? null : _saveChanges,
+            child: _busy
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.surface,
+                    ),
+                  )
+                : const Text('Save changes'),
+          ),
         ),
       ],
     );
   }
 
+  /// Neutral fill for unselected day toggles and time tiles in each theme.
+  Color _quietFill() => Theme.of(context).brightness == Brightness.dark
+      ? AppColors.accentDark
+      : AppColors.dividerLight;
+
+  Widget _sectionLabel(String title, ColorScheme colors) => Text(
+    title.toUpperCase(),
+    style: AppTypography.supporting.copyWith(
+      color: colors.onSurfaceVariant,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
+  Widget _hero(
+    ColorScheme colors, {
+    required bool canceled,
+    required DateTime? previewStart,
+  }) {
+    final range =
+        '${_formatMinute(_schedule.startMinuteOfDay)} – ${_formatMinute(_schedule.endMinuteOfDay)}';
+    final enabled = _snapshot?.schedule.enabled == true;
+    final String headline;
+    String? detail;
+    if (!enabled) {
+      headline = 'Sleep Routine is off';
+    } else if (canceled) {
+      headline = 'Tonight’s pause is canceled';
+      if (previewStart != null) {
+        detail =
+            'Resumes ${_formatDay(previewStart)} · ${_formatTime(previewStart)}';
+      }
+    } else {
+      headline = [
+        if (previewStart != null) _dayLabel(previewStart),
+        _durationLabel(),
+      ].join(' · ');
+      final status = _snapshot?.status;
+      detail = status == null || status == SleepRoutineStatus.ready
+          ? 'Reels and Shorts pause during this time'
+          : _statusText(_snapshot);
+    }
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        children: [
+          const SizedBox(height: AppSpacing.x4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              range,
+              maxLines: 1,
+              style: AppTypography.metric.copyWith(
+                fontSize: 48,
+                height: 56 / 48,
+                color: canceled || !enabled
+                    ? colors.onSurfaceVariant
+                    : colors.onSurface,
+                decoration: canceled ? TextDecoration.lineThrough : null,
+                decorationThickness: 2,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x2),
+          Text(
+            headline,
+            textAlign: TextAlign.center,
+            style: AppTypography.button.copyWith(
+              fontWeight: canceled ? FontWeight.w600 : FontWeight.w400,
+              color: canceled ? colors.onSurface : colors.onSurfaceVariant,
+            ),
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: AppSpacing.x1),
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              style: AppTypography.supporting.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _scheduleSwitch(ColorScheme colors, {required bool canceled}) =>
+      MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Schedule on', style: AppTypography.cardTitle),
+                  const SizedBox(height: 2),
+                  Text(
+                    canceled
+                        ? 'Your weekly schedule stays on'
+                        : 'Pauses only a recognized feed',
+                    style: AppTypography.supporting.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch.adaptive(
+              value: _schedule.enabled,
+              onChanged: _busy ? null : _toggleEnabled,
+            ),
+          ],
+        ),
+      );
+
+  Widget _dayToggle(int day, ColorScheme colors) {
+    final selected = _schedule.weekdays.contains(day);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _fullWeekday(day),
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? colors.onSurface : _quietFill(),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => _toggleWeekday(day, !selected),
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(
+                _weekdayLabels[day - 1],
+                style: AppTypography.button.copyWith(
+                  color: selected ? colors.surface : colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _targetTile(String appId, String title, String asset) {
+    final colors = Theme.of(context).colorScheme;
     final selected = _schedule.targetAppIds.contains(appId);
     final target = _snapshot?.targets[appId];
+    final String? note = target == null
+        ? null
+        : !target.installed
+        ? 'Not installed'
+        : !target.profileSupported
+        ? 'This version is not supported'
+        : target.profileEstimated
+        ? 'Estimated recognition'
+        : null;
     return CheckboxListTile(
       contentPadding: EdgeInsets.zero,
       value: selected,
       onChanged: (value) => _toggleTarget(appId, value == true),
       secondary: Image.asset(
         asset,
-        width: 32,
-        height: 32,
+        width: 28,
+        height: 28,
         fit: BoxFit.contain,
         excludeFromSemantics: true,
       ),
-      title: Text(title),
-      subtitle: selected && target != null
-          ? !target.installed
-                ? const Text('This app is not installed.')
-                : !target.profileSupported
-                ? const Text(
-                    'This installed version is not currently supported.',
-                  )
-                : target.profileEstimated
-                ? const Text(
-                    'Feed recognition is estimated for this version.',
-                  )
-                : null
-          : null,
+      title: Text(title, style: AppTypography.cardTitle),
+      subtitle: note == null
+          ? null
+          : Text(
+              note,
+              style: AppTypography.supporting.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
     );
   }
 
-  Widget _timeTile(String label, int minute, {required bool start}) => ListTile(
-    minVerticalPadding: AppSpacing.x2,
-    title: Text(label),
-    trailing: TextButton(
+  Widget _timeTile(String label, int minute, {required bool start}) {
+    final colors = Theme.of(context).colorScheme;
+    return TextButton(
       onPressed: _busy ? null : () => _chooseTime(start: start),
       style: TextButton.styleFrom(
-        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        foregroundColor: colors.onSurface,
+        backgroundColor: _quietFill(),
+        minimumSize: const Size.fromHeight(72),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.x4),
+        alignment: Alignment.centerLeft,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+        ),
       ),
-      child: Text(
-        TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context),
-        style: AppTypography.button,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTypography.supporting.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            _formatMinute(minute),
+            style: AppTypography.pageTitle.copyWith(
+              color: colors.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
+
+  String _formatMinute(int minute) =>
+      TimeOfDay(hour: minute ~/ 60, minute: minute % 60).format(context);
+
+  String _durationLabel() {
+    final minutes =
+        (_schedule.endMinuteOfDay - _schedule.startMinuteOfDay + 1440) % 1440;
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return '$rest min';
+    return rest == 0 ? '$hours h' : '$hours h $rest min';
+  }
+
+  String _dayLabel(DateTime start) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(start.year, start.month, start.day);
+    if (day == today) return 'Tonight';
+    if (day == today.add(const Duration(days: 1))) return 'Tomorrow';
+    return _formatDay(start);
+  }
 
   String _fullWeekday(int day) {
     final date = DateTime(2024, 1, 1 + day - 1);
