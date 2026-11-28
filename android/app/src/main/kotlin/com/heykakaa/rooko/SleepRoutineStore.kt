@@ -41,8 +41,10 @@ internal class SleepRoutineStore(context: Context) {
 
     @Synchronized
     fun saveSchedule(schedule: SleepRoutineSchedule) {
-        load()
-        check(preferences.edit().putString(SCHEDULE_KEY, encodeSchedule(schedule)).commit()) {
+        val previous = load()
+        val editor = preferences.edit().putString(SCHEDULE_KEY, encodeSchedule(schedule))
+        if (schedule.enabled && !previous.schedule.enabled) clearCancellations(editor)
+        check(editor.commit()) {
             "Sleep Routine schedule could not be saved"
         }
     }
@@ -64,9 +66,19 @@ internal class SleepRoutineStore(context: Context) {
             "Sleep Routine disclosure must be accepted before enabling"
         }
         val updated = state.schedule.copy(enabled = enabled)
-        check(preferences.edit().putString(SCHEDULE_KEY, encodeSchedule(updated)).commit()) {
+        val editor = preferences.edit().putString(SCHEDULE_KEY, encodeSchedule(updated))
+        if (enabled && !state.schedule.enabled) clearCancellations(editor)
+        check(editor.commit()) {
             "Sleep Routine state could not be saved"
         }
+    }
+
+    /**
+     * Turning the routine back on is an explicit request to enforce it, so it clears any
+     * canceled night. Edits to an already-enabled schedule keep still-valid cancellations.
+     */
+    private fun clearCancellations(editor: android.content.SharedPreferences.Editor) {
+        editor.remove(CANCELLED_OCCURRENCES_KEY)
     }
 
     /** Cancels only the active occurrence, identified by its local schedule start date. */

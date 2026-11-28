@@ -1,5 +1,9 @@
 # Rooko project progress
 
+## Sleep Routine re-enable after Cancel tonight (2026-11-28)
+
+- User report: Reels were not paused inside the schedule. The device had the schedule re-enabled (Saturday 16:00–17:30) but still held today's `2026-11-28` cancellation from the earlier Cancel tonight test, which survived switching the routine off and on. `SleepRoutineStore.setEnabled` and `saveSchedule` now clear canceled nights when the routine changes from disabled to enabled; edits to an already-enabled schedule keep still-valid cancellations. Three new store tests (two fail on the old code) pass.
+
 ## Sleep Routine device test and fixes (2026-11-28)
 
 - With the user's approval, accepted the Sleep Routine disclosure and ran a temporary schedule on OPPO CPH2565 (Instagram 457, YouTube 21.47). Reels and Shorts paused, Home screens stayed usable, Back/Return to Rooko/Cancel tonight worked, and the schedule was turned off afterwards. Details: [QA](docs/qa/2026-11-28-sleep-routine-device-test.md).

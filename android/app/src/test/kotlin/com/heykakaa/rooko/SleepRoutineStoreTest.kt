@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.DayOfWeek
+import java.time.ZonedDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -104,5 +105,54 @@ class SleepRoutineStoreTest {
 
         assertFalse(store.load().disclosureAccepted)
         assertFalse(store.load().schedule.enabled)
+    }
+    private fun scheduleAroundNow(enabled: Boolean): SleepRoutineSchedule {
+        val now = ZonedDateTime.now()
+        val minute = now.hour * 60 + now.minute
+        return SleepRoutineSchedule(
+            enabled = enabled,
+            targetAppIds = setOf("instagram"),
+            weekdays = DayOfWeek.values().toSet(),
+            startMinuteOfDay = (minute - 30 + 1440) % 1440,
+            endMinuteOfDay = (minute + 30) % 1440,
+        )
+    }
+
+    private fun cancelNow() {
+        store.setDisclosureConsent(true)
+        store.saveSchedule(scheduleAroundNow(enabled = true))
+        assertTrue(store.cancelCurrentOccurrence() != null)
+        assertTrue(store.load().cancelledOccurrenceStartDates.isNotEmpty())
+    }
+
+    @Test
+    fun `turning the routine off and on again clears a canceled night`() {
+        cancelNow()
+
+        store.setEnabled(false)
+        assertTrue(store.load().cancelledOccurrenceStartDates.isNotEmpty())
+        store.setEnabled(true)
+
+        assertTrue(store.load().cancelledOccurrenceStartDates.isEmpty())
+    }
+
+    @Test
+    fun `saving a disabled routine as enabled clears a canceled night`() {
+        cancelNow()
+        store.setEnabled(false)
+
+        store.saveSchedule(scheduleAroundNow(enabled = true))
+
+        assertTrue(store.load().cancelledOccurrenceStartDates.isEmpty())
+    }
+
+    @Test
+    fun `editing an enabled routine keeps a still-valid canceled night`() {
+        cancelNow()
+
+        store.saveSchedule(scheduleAroundNow(enabled = true).copy(targetAppIds = setOf("instagram", "youtube")))
+        store.setEnabled(true)
+
+        assertTrue(store.load().cancelledOccurrenceStartDates.isNotEmpty())
     }
 }
