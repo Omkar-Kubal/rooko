@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:rooko/core/design_system/app_theme.dart';
 import 'package:rooko/core/design_system/app_icons.dart';
 import 'package:rooko/core/models/progress.dart';
@@ -10,6 +11,93 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Return to Rooko opens the limit sheet once through Focus tools',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var pending = true;
+      const channel = MethodChannel('com.heykakaa.rooko/daily_count_limit_v1');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'consumePendingOpen') {
+              final result = pending;
+              pending = false;
+              return result;
+            }
+            if (call.method == 'getSnapshot') {
+              return <String, Object?>{
+                'enabled': true,
+                'limit': 100,
+                'disclosureAccepted': true,
+                'trackingConsent': true,
+                'accessibilityEnabled': true,
+                'serviceOperational': true,
+                'total': 100,
+                'status': 'reached',
+                'targets': <String, Object?>{},
+              };
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      await _pumpToday(tester, FakeTodayTrackingPlatform());
+      expect(find.text('Daily count limit'), findsWidgets);
+      expect(find.text('Focus tools'), findsOneWidget);
+      expect(find.text('Limit reached'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Focus tools'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+
+      pending = true;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            channel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('pendingOpenChanged'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('Limit reached'), findsOneWidget);
+
+      // A second warm launch while the first sheet is still open must not
+      // attach the same route key to two mounted Focus tools pages.
+      pending = true;
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            channel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('pendingOpenChanged'),
+            ),
+            (_) {},
+          );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Limit reached'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('top-nav-progress')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('top-nav-settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('Daily count limit'), findsNothing);
+    },
+  );
 
   testWidgets(
     'dark selected Progress icon uses near-black fill and white icon',
@@ -478,6 +566,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
+
     expect(find.byKey(const ValueKey('top-nav-back')), findsNothing);
   });
 

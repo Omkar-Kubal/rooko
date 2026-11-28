@@ -21,6 +21,9 @@ internal class FloatingCounterTotalCache {
     val isLoaded: Boolean
         get() = loaded
 
+    val knownTotal: Int?
+        get() = total.takeIf { loaded }
+
     fun setScope(localDate: String, appIds: Set<String>): Boolean {
         if (this.localDate == localDate && this.appIds == appIds) return false
         this.localDate = localDate

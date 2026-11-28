@@ -26,7 +26,7 @@ Use this skill for product decisions. The PRD and SRS define Rooko; REA artifact
 - Final app scope is the end version defined in `docs/PRD.md`; use its milestones to sequence delivery rather than silently dropping end-state features.
 - Every feature is free. Do not introduce paywalls, paid entitlements, advertising, or purchase-based access.
 - The product is Android-first. Web scaffolding is for preview and tooling.
-- Competitive framing is about progress against a user's own verified progress. Daily limits, interruptions, and overrides are deferred, and saved legacy limit values are inert. Never reward more viewing, guilt the user, diagnose them, or promise unsupported time savings.
+- Competitive framing is about progress against a user's own verified progress. The Daily count limit Focus tool (PRD §4.4, SRS FR-078, approved 2026-11-28) pauses only recognized feeds at a combined count limit, with Unblock for today in Rooko. Overrides and unlock challenges are deferred, and saved legacy limit values are inert. Never reward more viewing, guilt the user, diagnose them, or promise unsupported time savings.
 - Rook is an original minimal brain mascot with Ready, Strained, Injured, Queasy, Vomiting, Recovering, Victorious, and Sleeping states. Count poses use fixed combined-count bands; Today alone uses Sleeping/Recovering and Progress alone uses Victorious. State language describes Rook, not the user; respect animation and reduced-motion requirements.
 - Keep REA observations and confidence limits explicit. An observed behavior in the reference app is not automatically a Rooko requirement.
 

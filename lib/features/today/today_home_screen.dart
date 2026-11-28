@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design_system/app_colors.dart';
@@ -54,6 +55,12 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
   RookRecoveryWindow? _recoveryWindow;
   Timer? _recoveryTimer;
   Timer? _midnightRefreshTimer;
+  static const _dailyCountLimitChannel = MethodChannel(
+    'com.heykakaa.rooko/daily_count_limit_v1',
+  );
+  bool _openingDailyCountLimit = false;
+  int _nextDailyCountLimitOpenRequest = 0;
+  int _dailyCountLimitOpenRequest = 0;
   late final Future<void> _settingsReady;
 
   @override
@@ -63,11 +70,18 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
     _settingsReady = _loadSettings();
     _scheduleMidnightRefresh();
     _refreshTracking();
+    _dailyCountLimitChannel.setMethodCallHandler((call) async {
+      if (call.method == 'pendingOpenChanged') {
+        await _consumePendingDailyCountLimitOpen();
+      }
+    });
+    unawaited(_consumePendingDailyCountLimitOpen());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dailyCountLimitChannel.setMethodCallHandler(null);
     _trackingRefreshGeneration++;
     _recoveryTimer?.cancel();
     _midnightRefreshTimer?.cancel();
@@ -80,6 +94,28 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
       _scheduleMidnightRefresh();
       _refreshTracking();
       _scheduleWelcomeSheet();
+      unawaited(_consumePendingDailyCountLimitOpen());
+    }
+  }
+
+  Future<void> _consumePendingDailyCountLimitOpen() async {
+    if (_openingDailyCountLimit) return;
+    _openingDailyCountLimit = true;
+    try {
+      final pending = await _dailyCountLimitChannel.invokeMethod<bool>(
+        'consumePendingOpen',
+      );
+      if (!mounted || pending != true) return;
+      setState(() {
+        _dailyCountLimitOpenRequest = ++_nextDailyCountLimitOpenRequest;
+        _destination = _HomeDestination.settings;
+      });
+    } on MissingPluginException {
+      // The web preview has no Android launch intent.
+    } on PlatformException {
+      // Normal navigation stays available if Android cannot supply the intent.
+    } finally {
+      _openingDailyCountLimit = false;
     }
   }
 
@@ -220,6 +256,11 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
       selectedAppIds: _selectedAppIds.toSet(),
     ),
     _HomeDestination.settings => SettingsScreen(
+      dailyCountLimitOpenRequest: _dailyCountLimitOpenRequest,
+      onDailyCountLimitOpenHandled: (request) {
+        if (!mounted || _dailyCountLimitOpenRequest != request) return;
+        setState(() => _dailyCountLimitOpenRequest = 0);
+      },
       trackingPlatform: widget.trackingPlatform,
       selectedAppIds: _selectedAppIds.toSet(),
       onSelectedAppIdsChanged: _saveSelectedApps,
@@ -364,7 +405,10 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
 
   void _returnToToday() {
     if (_destination == _HomeDestination.today) return;
-    setState(() => _destination = _HomeDestination.today);
+    setState(() {
+      _destination = _HomeDestination.today;
+      _dailyCountLimitOpenRequest = 0;
+    });
     _refreshTracking();
   }
 

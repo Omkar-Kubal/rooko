@@ -2,6 +2,9 @@ package com.heykakaa.rooko
 
 import android.content.Context
 import android.view.WindowManager
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +26,16 @@ class SleepRoutinePauseOverlayTest {
     private val startDate = LocalDate.of(2026, 11, 28)
 
     private fun addedViews() = Shadow.extract<ShadowWindowManagerImpl>(windowManager).views.size
+
+    private fun visibleText(): List<String> {
+        val roots = Shadow.extract<ShadowWindowManagerImpl>(windowManager).views
+        fun walk(view: View): List<String> = when (view) {
+            is TextView -> listOf(view.text.toString())
+            is ViewGroup -> (0 until view.childCount).flatMap { walk(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        return roots.flatMap(::walk)
+    }
 
     @Test
     fun repeatedShowBeforeAttachAddsOnlyOneWindow() {
@@ -60,5 +73,33 @@ class SleepRoutinePauseOverlayTest {
         assertEquals(before + 1, addedViews())
         overlay.hide()
         assertEquals(before, addedViews())
+    }
+
+    @Test
+    fun limitOnlyHasNoSleepCountdownOrCancelAction() {
+        val overlay = SleepRoutinePauseOverlay(context, onCancelTonight = { true }, onWindowDetached = {})
+        overlay.showCountLimit(count = 100, appId = "instagram")
+
+        val text = visibleText()
+        assertTrue(text.any { it.contains("limit is reached") })
+        assertTrue(text.contains("Return to Rooko"))
+        assertFalse(text.contains("Cancel tonight"))
+        assertFalse(text.contains("UNTIL YOUR SCHEDULE ENDS"))
+        overlay.hide()
+    }
+
+    @Test
+    fun switchingFromSleepToBothReasonsKeepsOneWindowAndCancelAction() {
+        val overlay = SleepRoutinePauseOverlay(context, onCancelTonight = { true }, onWindowDetached = {})
+        val before = addedViews()
+        overlay.show(until, startDate, "youtube")
+        overlay.showBoth(until, startDate, "youtube", count = 100)
+
+        val text = visibleText()
+        assertEquals(before + 1, addedViews())
+        assertTrue(text.any { it.contains("limit is reached") })
+        assertTrue(text.contains("UNTIL YOUR SCHEDULE ENDS"))
+        assertTrue(text.contains("Cancel tonight"))
+        overlay.hide()
     }
 }

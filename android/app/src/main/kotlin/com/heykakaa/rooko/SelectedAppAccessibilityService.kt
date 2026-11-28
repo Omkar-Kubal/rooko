@@ -110,6 +110,9 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     private var sleepRoutinePauseOverlay: SleepRoutinePauseOverlay? = null
     private var sleepRoutineForegroundPackage: String? = null
     private var sleepRoutineOverlayUnavailable = false
+    private var dailyCountLimitOverlayUnavailable = false
+    private val dailyCountLimitStore by lazy { DailyCountLimitStore(applicationContext) }
+    private var dailyCountLimitState = DailyCountLimitState()
     private var sleepRoutineBoundaryAtMillis: Long? = null
     private var lastSleepRoutineRootScanAtMillis = 0L
     private var pendingSleepRoutineScanPackage: String? = null
@@ -227,12 +230,16 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                 }
                 cancelled
             },
-            onWindowDetached = { sleepRoutineOverlayUnavailable = true },
+            onWindowDetached = {
+                sleepRoutineOverlayUnavailable = true
+                dailyCountLimitOverlayUnavailable = true
+            },
         )
         detectorVersionRegistry = DetectorVersionRegistry(this)
         verifiedDetectorRegistry = detectorVersionRegistry.readVerified()
         consentAcknowledged = preferences.getBoolean(CONSENT_ACKNOWLEDGED_KEY, false)
         sleepRoutineState = sleepRoutineStore.load()
+        dailyCountLimitState = dailyCountLimitStore.load()
         updateSelectedAppIds(
             preferences.getStringSet(SELECTED_APP_IDS_KEY, emptySet()) ?: emptySet(),
         )
@@ -1604,13 +1611,12 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     }
 
     private fun loadFloatingCounterTotal() {
-        val store = countStore ?: return
         val ticket = floatingCounterTotalCache.beginLoad()
         val loadToken = ++floatingCounterTotalLoadToken
         floatingCounterTotalLoadInFlight = true
         FLOATING_COUNTER_TOTAL_EXECUTOR.execute {
             val total = runCatching {
-                store.countsFor(ticket.localDate, ticket.appIds)
+                ProgressRepositoryProvider.get(this).countsFor(ticket.localDate, ticket.appIds)
                     .values.sumOf { it.countedCount }
             }.getOrNull()
             handler.post {
@@ -1618,6 +1624,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                 floatingCounterTotalLoadInFlight = false
                 if (total == null || !floatingCounterTotalCache.acceptLoad(ticket, total)) return@post
                 refreshVisibleCounterFromCachedTotal()
+                if (dailyCountLimitState.config.enabled) refreshSleepRoutineOverlay()
             }
         }
     }
@@ -1687,6 +1694,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         } else if (floatingCounter?.isShowing == true && activeCounterFeedAppId != null) {
             floatingCounter?.show(total)
         }
+        if (dailyCountLimitState.config.enabled) refreshSleepRoutineOverlay()
     }
 
     private fun deferFloatingCounterHide(profile: DebugTextProfile) {
@@ -2516,10 +2524,17 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         val app = packageName?.let { targetPackage ->
             SupportedAppsNative.all.firstOrNull { it.packageName == targetPackage }
         }
-        if (
-            !state.disclosureAccepted || !state.schedule.enabled ||
-            packageName == null || app == null || app.appId !in state.schedule.targetAppIds
-        ) {
+        val sleepTarget = state.disclosureAccepted && state.schedule.enabled &&
+            app != null && app.appId in state.schedule.targetAppIds
+        val limitTarget = DailyCountLimitActivationPolicy.shouldInspect(
+            state = dailyCountLimitState,
+            trackingConsent = consentAcknowledged,
+            selectedAppIds = selectedAppIds,
+            foregroundAppId = app?.appId,
+            total = floatingCounterTotalCache.knownTotal,
+            today = LocalDate.now(),
+        )
+        if (packageName == null || app == null || (!sleepTarget && !limitTarget)) {
             hideSleepRoutinePauseOverlay()
             scheduleSleepRoutineBoundary(state.schedule)
             return
@@ -2552,13 +2567,13 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
 
         val now = ZonedDateTime.now()
-        val decision = SleepRoutineScheduleEvaluator.evaluate(
+        val sleepDecision = if (sleepTarget) SleepRoutineScheduleEvaluator.evaluate(
             schedule = state.schedule,
             now = now,
             appId = app.appId,
             cancelledOccurrenceStartDates = state.cancelledOccurrenceStartDates,
-        )
-        if (decision !is SleepRoutineDecision.Active) {
+        ) as? SleepRoutineDecision.Active else null
+        if (sleepDecision == null && !limitTarget) {
             hideSleepRoutinePauseOverlay()
             scheduleSleepRoutineBoundary(state.schedule)
             return
@@ -2566,14 +2581,16 @@ class SelectedAppAccessibilityService : AccessibilityService() {
 
         val root = rootInActiveWindow
         if (root == null) {
-            sleepRoutineOverlayUnavailable = true
+            if (sleepDecision != null) sleepRoutineOverlayUnavailable = true
+            if (limitTarget) dailyCountLimitOverlayUnavailable = true
             hideSleepRoutinePauseOverlay()
             scheduleSleepRoutineBoundary(state.schedule)
             return
         }
         if (root.packageName?.toString() != packageName) {
             root.recycle()
-            sleepRoutineOverlayUnavailable = true
+            if (sleepDecision != null) sleepRoutineOverlayUnavailable = true
+            if (limitTarget) dailyCountLimitOverlayUnavailable = true
             hideSleepRoutinePauseOverlay()
             scheduleSleepRoutineBoundary(state.schedule)
             return
@@ -2585,19 +2602,30 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         when (feedDecision) {
             SleepRoutineFeedScanDecision.UNAVAILABLE -> {
-                sleepRoutineOverlayUnavailable = true
+                if (sleepDecision != null) sleepRoutineOverlayUnavailable = true
+                if (limitTarget) dailyCountLimitOverlayUnavailable = true
                 hideSleepRoutinePauseOverlay()
             }
             SleepRoutineFeedScanDecision.RECOGNIZED -> {
-                val attached = sleepRoutinePauseOverlay?.show(
-                    until = decision.until,
-                    occurrenceStartDate = decision.occurrenceStartDate,
-                    appId = app.appId,
-                ) == true
-                sleepRoutineOverlayUnavailable = !attached
+                val overlay = sleepRoutinePauseOverlay
+                val attached = when {
+                    sleepDecision != null && limitTarget -> overlay?.showBoth(
+                        sleepDecision.until, sleepDecision.occurrenceStartDate,
+                        app.appId, floatingCounterTotalCache.total,
+                    )
+                    sleepDecision != null -> overlay?.show(
+                        sleepDecision.until, sleepDecision.occurrenceStartDate, app.appId,
+                    )
+                    else -> overlay?.showCountLimit(
+                        floatingCounterTotalCache.total, app.appId,
+                    )
+                } == true
+                if (sleepDecision != null) sleepRoutineOverlayUnavailable = !attached
+                if (limitTarget) dailyCountLimitOverlayUnavailable = !attached
             }
             SleepRoutineFeedScanDecision.NOT_RECOGNIZED -> {
                 sleepRoutineOverlayUnavailable = false
+                dailyCountLimitOverlayUnavailable = false
                 hideSleepRoutinePauseOverlay()
             }
         }
@@ -2660,6 +2688,10 @@ class SelectedAppAccessibilityService : AccessibilityService() {
 
     private fun refreshSleepRoutineOverlay() {
         sleepRoutineState = sleepRoutineStore.load()
+        dailyCountLimitState = dailyCountLimitStore.load()
+        if (dailyCountLimitState.config.enabled && consentAcknowledged && selectedAppIds.isNotEmpty()) {
+            ensureFloatingCounterTotalScope()
+        }
         scheduleSleepRoutineBoundary(sleepRoutineState.schedule)
         val root = rootInActiveWindow
         val packageName = root?.packageName?.toString()
@@ -2723,6 +2755,11 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                 instance?.updateSelectedAppIds(selectedAppIds)
             }
         }
+
+        fun updateDailyCountLimitState(context: Context) = updateSleepRoutineState(context)
+
+        fun isDailyCountLimitOverlayUnavailable(): Boolean =
+            instance?.dailyCountLimitOverlayUnavailable == true
 
         fun isOperational(): Boolean = instance?.serviceHealth?.isOperational == true
 

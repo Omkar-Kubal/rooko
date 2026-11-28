@@ -1,5 +1,62 @@
 # Rooko project progress
 
+## Daily count limit page redesign (2026-11-28)
+
+- At the user's request, drafted a redesign of the Daily count limit sheet in Claude Design (private canvas: https://claude.ai/artifact/S5KFC4mHbXc8W6G6G1mKKy). It matches the Sleep routine redesign: Dark theme, Google Sans, borderless sections with small uppercase labels, white pill actions, and the approved app logos and Rook art. The canvas has five 390×844 artboards:
+  - Below the limit: interactive stepper and switch.
+  - Limit reached: Feeds paused, with Unblock for today.
+  - The unblock confirmation.
+  - Unblocked for today.
+  - The pause screen over a feed, with Return to Rooko only.
+- Design choices:
+  - The hero shows today's count over the limit, with a progress bar.
+  - The limit uses a −/+ tile in steps of 10.
+  - A per-app row shows recognition status and each app's count.
+  - The confirmation's primary action is Keep feeds paused.
+- Built into Flutter on 2026-11-29: `daily_count_limit_screen.dart` now follows the canvas through theme tokens (Light/Dark/AMOLED).
+  - Behavior kept: consent, Accessibility, save, and unblock logic are unchanged.
+  - Added: an Open Accessibility settings action. A 200%-text overflow was fixed by giving the status chip a minimum height and wrapping text instead of a fixed height.
+  - The bridge snapshot now carries each selected app's count (`MainActivity` and `DailyCountLimitTarget.count`). `AppIcons` gained `remove` and `unlock`.
+- Verification:
+  - Flutter 231/231, including new tests for the below/unblocked/keep-paused states, stepper, progress-bar width, and 200% text.
+  - Android 234/234. Analyzer: only the three existing Rive infos.
+  - Installed on the OPPO with Accessibility on. A screenshot of the below-limit Dark sheet matches the design after one bar-width fix.
+  - Not checked on device: reached, unblocked, and confirmation states; Light/AMOLED; TalkBack. The canvas has no Light/AMOLED artboards.
+
+## Daily count limit implementation (2026-11-28)
+
+- Implemented FR-078 in the existing checkout alongside pre-existing uncommitted Sleep Routine changes. At the user's direction, this checkout is now on `main`, with the work still uncommitted. Kotlin owns the private limit store/evaluator, selected-app combined-total cache, feed-only pause decision, shared Sleep/limit surface, and bridge. Flutter owns the consented Focus tools sheet and one-shot cold/warm Return route through Settings. Legacy limits stay inert; no new permissions or analytics were added.
+- Final checks: Android unit tests 234/234; Flutter widget/unit tests 227/227; analyzer has only three existing Rive deprecation infos; `:app:assembleDebug` succeeded. The debug APK was installed in place on OPPO CPH2565 with Rooko Accessibility still on. The user chose to skip the live Reels/Shorts walkthrough, so feed pause, non-feed exclusions, and device accessibility/theme variants remain unverified for this feature. Evidence and release gates: [QA](docs/qa/2026-11-28-daily-count-limit-implementation.md). The live Google Sites privacy policy still needs republishing before release.
+
+## Daily count limit plan review (2026-11-28)
+
+- Reviewed the proposed plan against PRD §4.4, SRS FR-078, the current service/cache/overlay/bridge code, and current Google Play Accessibility disclosure and device-interference guidance. The plan now covers unloaded or failed combined-total reads, recognition independent of Sleep Routine consent, simultaneous pause reasons, cold/warm Return routing, native count-pose assets, partial per-app recognition availability, reached versus actually paused status, and targeted regression/device checks. These were plan clarifications; no limit implementation or acceptance result is claimed.
+- Corrected stale PRD and SRS statements that still described all limits or count allowances as deferred. FR-078 remains the sole active combined daily limit; legacy limits, overrides, and challenges remain deferred. The source privacy-policy paragraph is updated, but the live Google Sites page still needs republishing before release.
+
+## Daily count limit scope (2026-11-28)
+
+- I first planned PRD §4.4's "Whole-app limit" as a foreground-time limit that blocks the whole app, promoted it in the docs, and began an OPPO measurement spike. The user corrected this: the intended "whole day limit" is a count limit. Everything time-based was removed before any commit:
+  - the accountant, the debug spike, and its tests;
+  - the service hooks (the service file matches HEAD again);
+  - the spike marker and preferences on the phone;
+  - the time-limit plan;
+  - the time-based wording in all docs.
+- User decisions:
+  - one combined Reels and Shorts count across both selected apps;
+  - at the limit, pause only recognized feeds, in both apps together;
+  - Unblock for today inside Rooko lifts the pause until local midnight.
+- The docs now describe the **Daily count limit**:
+  - PRD §4.4 flow 5, the table, and the build order; PR-04/05 active.
+  - SRS §3.13 FR-078, superseding FR-040/042/043; FR-041 and FR-044–047 stay deferred.
+  - `AGENTS.md`, the product-contract skill, `context.md`, and the privacy-policy source paragraph. The live Google Sites policy still needs republishing.
+  - Plan: [Daily count limit](docs/superpowers/plans/2026-11-28-daily-count-limit.md), including the defaults I chose (10–500 limit, Return to Rooko only on the pause surface, unblock in the Focus tools sheet).
+- At this scope decision, no app code for the limit existed. Implementation status is recorded at the top of this file. Sleep Routine's uncommitted redesign and the YouTube PiP gap remain open.
+
+## Sleep Routine redesign and pause-screen typography (2026-11-28)
+
+- At the user's request, drafted a minimal Sleep routine redesign in Claude Design (private canvas: https://claude.ai/artifact/5TCkYrhAW3DtmFgYY9LiYG), modelled on Progress/Settings: borderless sections with small uppercase labels, a large time-range hero, a Schedule-on switch, one-row circular day chips, two time tiles, and a single white Save pill; plus a tonight-canceled variant and the pause screen in Google Sans. The user asked to build these: `sleep_routine_screen.dart` now follows the design with theme tokens (Light/Dark/AMOLED), keeping all draft, consent, Accessibility, save, and cancel behavior; app rows say "Estimated recognition". Verified on the OPPO; widget tests updated.
+- The native pause screen now uses the bundled Google Sans (loaded from `flutter_assets/assets/fonts/`, system fallback) via `RookoTypefaces`, on the global scale: title 22 SemiBold, supporting 14, label 12 SemiBold tracked, countdown 56 SemiBold tabular, encouragement 16 SemiBold, 52 dp pill buttons at 14 SemiBold. The approved Rook stays at 212 px. Font padding is trimmed (`includeFontPadding=false`) so "You’ve got this." is no longer clipped, and fonts preload off the main thread so the first pause draws promptly. With the user's approval the schedule was moved to 18:30–19:15 to check the pause on the OPPO (correct type, all lines visible, shown within 1 s), then restored to Saturday 16:00–17:30. Android 222/222, Flutter 221/221, analyzer only the three Rive infos.
+
 ## Sleep Routine re-enable after Cancel tonight (2026-11-28)
 
 - User report: Reels were not paused inside the schedule. The device had the schedule re-enabled (Saturday 16:00–17:30) but still held today's `2026-11-28` cancellation from the earlier Cancel tonight test, which survived switching the routine off and on. `SleepRoutineStore.setEnabled` and `saveSchedule` now clear canceled nights when the routine changes from disabled to enabled; edits to an already-enabled schedule keep still-valid cancellations. Three new store tests (two fail on the old code) pass.

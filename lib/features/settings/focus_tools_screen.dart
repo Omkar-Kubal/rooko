@@ -4,6 +4,7 @@ import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import 'creator_shelf_screen.dart';
+import 'daily_count_limit_screen.dart';
 import 'hashtag_shelf_screen.dart';
 import 'sleep_routine_screen.dart';
 import 'youtube_destination_screen.dart';
@@ -189,11 +190,41 @@ class FocusToolsScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.x3),
+          Card(
+            color: colors.surfaceContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: ListTile(
+              key: const ValueKey('focus-tools-daily-count-limit'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x4,
+                vertical: AppSpacing.x1,
+              ),
+              leading: const AppIcon(
+                icon: AppIcons.limits,
+                size: AppIconSizes.large,
+              ),
+              title: Text('Daily count limit', style: AppTypography.cardTitle),
+              subtitle: Text(
+                'Pause Reels and Shorts at your count',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              trailing: const AppIcon(icon: AppIcons.next),
+              onTap: () => showDailyCountLimitSheet(context),
+            ),
+          ),
         ],
       ),
     );
   }
 }
+
+Future<void> showDailyCountLimitSheet(BuildContext context) =>
+    _showFocusToolSheet(context, const DailyCountLimitScreen());
 
 Future<void> _showFocusToolSheet(BuildContext context, Widget content) {
   final reduceMotion = MediaQuery.of(context).disableAnimations;

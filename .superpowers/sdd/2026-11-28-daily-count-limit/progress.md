@@ -1,0 +1,10 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-11-28-daily-count-limit.md
+Ruling: Keep the existing checkout and create codex/daily-count-limit instead of copying the uncommitted Sleep Routine implementation into a new worktree — the approved plan depends on those changes — cost: this branch still contains pre-existing uncommitted work.
+Pre-flight: Task 1 produces store/evaluator consumed by Task 3 service and Task 4 bridge; Task 2 produces shared overlay consumed by Task 3. The approved FR-078 contract controls all interfaces.
+Task 1: complete (DailyCountLimitTest RED unresolved classes; GREEN focused Gradle BUILD SUCCESSFUL; model, store, backup exclusions).
+Task 2: complete (SleepRoutinePauseOverlayTest RED missing modes; GREEN focused Gradle BUILD SUCCESSFUL; static native count poses and shared overlay).
+Task 3: code complete (activation/cache tests RED missing policy and known total; GREEN focused Gradle BUILD SUCCESSFUL; service wired to persisted count and independent purpose consent; live device behavior remains unverified by user choice).
+Task 4: code complete (bridge, Focus tools sheet, consent/status, cold/warm Return route; route and UI widget tests RED then GREEN).
+Task 5: code checks complete (Android 234/234; Flutter 227/227; analyzer only three pre-existing Rive infos; APK build and install on OPPO with Accessibility retained). User chose to skip the live Reels/Shorts walkthrough; record this as an open acceptance gate rather than a pass.
+Final review: fresh read-only reviewer found a duplicate Focus tools GlobalKey on repeated warm Return and stale one-shot request replay after Settings remount. Both were reproduced by extending the route widget test (RED) and fixed with a per-route key plus parent acknowledgment and monotonic request IDs (GREEN). Final suite/build rerun follows.
+Branch placement: user asked to keep this on main; both branches pointed to 0199a58, so the checkout switched to main with all uncommitted work retained and the redundant `codex/daily-count-limit` branch was deleted. No commit, merge, pull, or push.

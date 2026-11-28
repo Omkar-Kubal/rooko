@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="rooko_sleep_routine.xml" />
+        <exclude domain="sharedpref" path="rooko_daily_count_limit.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="rooko_sleep_routine.xml" />
+        <exclude domain="sharedpref" path="rooko_daily_count_limit.xml" />
     </device-transfer>
 </data-extraction-rules>

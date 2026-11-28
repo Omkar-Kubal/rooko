@@ -21,6 +21,8 @@ import java.util.UUID
 class MainActivity : FlutterActivity() {
     private lateinit var trackingChannel: MethodChannel
     private lateinit var sleepRoutineChannel: MethodChannel
+    private lateinit var dailyCountLimitChannel: MethodChannel
+    private var pendingDailyCountLimitOpen = false
     private val detectorVersionRegistry by lazy { DetectorVersionRegistry(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,9 +32,21 @@ class MainActivity : FlutterActivity() {
             SystemClock.elapsedRealtime() - splashStartedAtMillis <
                 SPLASH_SCREEN_MIN_DURATION_MILLIS
         }
+        pendingDailyCountLimitOpen = intent?.getBooleanExtra(OPEN_DAILY_COUNT_LIMIT_EXTRA, false) == true
         super.onCreate(savedInstanceState)
         detectorVersionRegistry.refreshAsync { registry ->
             SelectedAppAccessibilityService.updateRunningDetectorRegistry(registry)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(OPEN_DAILY_COUNT_LIMIT_EXTRA, false)) {
+            pendingDailyCountLimitOpen = true
+            if (::dailyCountLimitChannel.isInitialized) {
+                dailyCountLimitChannel.invokeMethod("pendingOpenChanged", null)
+            }
         }
     }
 
@@ -54,6 +68,141 @@ class MainActivity : FlutterActivity() {
             SLEEP_ROUTINE_CHANNEL,
         )
         sleepRoutineChannel.setMethodCallHandler(::handleSleepRoutineMethod)
+        dailyCountLimitChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            DAILY_COUNT_LIMIT_CHANNEL,
+        )
+        dailyCountLimitChannel.setMethodCallHandler(::handleDailyCountLimitMethod)
+    }
+
+    private fun handleDailyCountLimitMethod(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            val store = DailyCountLimitStore(applicationContext)
+            when (call.method) {
+                "consumePendingOpen" -> {
+                    result.success(pendingDailyCountLimitOpen)
+                    pendingDailyCountLimitOpen = false
+                    intent?.removeExtra(OPEN_DAILY_COUNT_LIMIT_EXTRA)
+                }
+                "getSnapshot" -> result.success(buildDailyCountLimitSnapshot(store))
+                "saveConfig" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    val limit = call.argument<Int>("limit")
+                        ?: throw IllegalArgumentException("A limit is required")
+                    if (enabled && !store.load().config.enabled) requireDailyCountLimitAccess()
+                    store.saveConfig(DailyCountLimitConfig(enabled, limit))
+                    SelectedAppAccessibilityService.updateDailyCountLimitState(this)
+                    result.success(null)
+                }
+                "setEnabled" -> {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    if (enabled) requireDailyCountLimitAccess()
+                    store.setEnabled(enabled)
+                    SelectedAppAccessibilityService.updateDailyCountLimitState(this)
+                    result.success(null)
+                }
+                "setDisclosureConsent" -> {
+                    store.setDisclosureConsent(call.argument<Boolean>("accepted") == true)
+                    SelectedAppAccessibilityService.updateDailyCountLimitState(this)
+                    result.success(null)
+                }
+                "unblockForToday" -> {
+                    val state = store.load()
+                    val today = LocalDate.now()
+                    val total = dailyCountLimitTotal(today)
+                    require(DailyCountLimitEvaluator.evaluate(state, total, today) ==
+                        DailyCountLimitDecision.Reached) { "The limit has not been reached" }
+                    store.unblockForToday(today)
+                    SelectedAppAccessibilityService.updateDailyCountLimitState(this)
+                    result.success(null)
+                }
+                "openAccessibilitySettings" -> result.success(openSleepRoutineAccessibilitySettings())
+                else -> result.notImplemented()
+            }
+        } catch (error: Exception) {
+            result.error("DAILY_COUNT_LIMIT_ERROR", error.message ?: "Limit request failed.", null)
+        }
+    }
+
+    private fun requireDailyCountLimitAccess() {
+        require(trackingPreferences().getBoolean(
+            SelectedAppAccessibilityService.CONSENT_ACKNOWLEDGED_KEY, false,
+        )) { "Tracking consent is required" }
+        require(SelectedAppAccessibilityService.isEnabled(this) &&
+            SelectedAppAccessibilityService.isOperational(this)) {
+            "Rooko Accessibility must be running"
+        }
+    }
+
+    private fun dailyCountLimitTotal(today: LocalDate): Int? =
+        dailyCountLimitAppCounts(today)?.values?.sum()
+
+    /** Today's counted items per selected app, or null when the local store cannot be read. */
+    private fun dailyCountLimitAppCounts(today: LocalDate): Map<String, Int>? = runCatching {
+        val selected = trackingPreferences().getStringSet(
+            SelectedAppAccessibilityService.SELECTED_APP_IDS_KEY, emptySet(),
+        ).orEmpty()
+        val counts = ProgressRepositoryProvider.get(this).countsFor(today.toString(), selected)
+        selected.associateWith { appId -> counts[appId]?.countedCount ?: 0 }
+    }.getOrNull()
+
+    private fun buildDailyCountLimitSnapshot(store: DailyCountLimitStore): Map<String, Any?> {
+        val today = LocalDate.now()
+        val state = store.load()
+        val selected = trackingPreferences().getStringSet(
+            SelectedAppAccessibilityService.SELECTED_APP_IDS_KEY, emptySet(),
+        ).orEmpty()
+        val registry = detectorVersionRegistry.readVerified()
+        val appCounts = dailyCountLimitAppCounts(today)
+        val targets = SupportedAppsNative.all.associate { app ->
+            val version = installedVersion(app.packageName)
+            val profile = version?.let {
+                SleepRoutineFeedProfiles.resolve(app.packageName, it, registry)
+            }
+            app.appId to mapOf(
+                "selected" to (app.appId in selected),
+                "installed" to (version != null),
+                "available" to (profile != null),
+                "estimated" to (profile?.estimated == true),
+                "count" to appCounts?.get(app.appId),
+            )
+        }
+        val total = appCounts?.values?.sum()
+        val trackingConsent = trackingPreferences().getBoolean(
+            SelectedAppAccessibilityService.CONSENT_ACKNOWLEDGED_KEY, false,
+        )
+        val accessibilityEnabled = SelectedAppAccessibilityService.isEnabled(this)
+        val serviceOperational = SelectedAppAccessibilityService.isOperational(this)
+        val decision = DailyCountLimitEvaluator.evaluate(state, total, today)
+        val status = when {
+            !state.config.enabled -> "disabled"
+            !state.disclosureAccepted -> "needsConsent"
+            !trackingConsent || selected.isEmpty() -> "needsTracking"
+            !accessibilityEnabled -> "needsAccessibility"
+            !serviceOperational -> "serviceUnavailable"
+            total == null -> "unavailableTotal"
+            decision == DailyCountLimitDecision.Unblocked -> "unblocked"
+            targets.values.none { target ->
+                target["selected"] == true && target["available"] == true
+            } -> "recognitionUnavailable"
+            decision == DailyCountLimitDecision.Reached &&
+                SelectedAppAccessibilityService.isDailyCountLimitOverlayUnavailable() ->
+                "pauseUnavailable"
+            decision == DailyCountLimitDecision.Reached -> "reached"
+            else -> "below"
+        }
+        return mapOf(
+            "schemaVersion" to 1,
+            "enabled" to state.config.enabled,
+            "limit" to state.config.limit,
+            "disclosureAccepted" to state.disclosureAccepted,
+            "trackingConsent" to trackingConsent,
+            "accessibilityEnabled" to accessibilityEnabled,
+            "serviceOperational" to serviceOperational,
+            "total" to total,
+            "status" to status,
+            "targets" to targets,
+        )
     }
 
     private fun handleSleepRoutineMethod(call: MethodCall, result: MethodChannel.Result) {
@@ -749,6 +898,8 @@ class MainActivity : FlutterActivity() {
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
         private const val SLEEP_ROUTINE_CHANNEL = "com.heykakaa.rooko/sleep_routine_v1"
+        private const val DAILY_COUNT_LIMIT_CHANNEL = "com.heykakaa.rooko/daily_count_limit_v1"
+        private const val OPEN_DAILY_COUNT_LIMIT_EXTRA = "open_daily_count_limit"
         const val ITEM_IDENTITY_SALT_KEY = "item_identity_salt"
         const val PROGRESS_SCHEMA_VERSION = 1
         private const val SUPPORT_EMAIL = "omkarkubal@protonmail.com"

@@ -36,6 +36,12 @@ internal class SleepRoutinePauseOverlay(
     private var activeEndMillis = 0L
     private var activeStartDate: LocalDate? = null
     private var activeAppId: String? = null
+    private var activeCount: Int? = null
+
+    init {
+        // Decode the bundled fonts off the main thread so the first pause draws promptly.
+        Thread({ RookoTypefaces.preload(context) }, "rooko-typefaces").start()
+    }
 
     /**
      * True from a successful `addView` until removal. Attachment happens on a later frame, so
@@ -49,10 +55,27 @@ internal class SleepRoutinePauseOverlay(
         until: ZonedDateTime,
         occurrenceStartDate: LocalDate,
         appId: String,
+    ): Boolean = showSurface(until, occurrenceStartDate, appId, null)
+
+    fun showCountLimit(count: Int, appId: String): Boolean =
+        showSurface(null, null, appId, count)
+
+    fun showBoth(
+        until: ZonedDateTime,
+        occurrenceStartDate: LocalDate,
+        appId: String,
+        count: Int,
+    ): Boolean = showSurface(until, occurrenceStartDate, appId, count)
+
+    private fun showSurface(
+        until: ZonedDateTime?,
+        occurrenceStartDate: LocalDate?,
+        appId: String,
+        count: Int?,
     ): Boolean {
-        val endMillis = until.toInstant().toEpochMilli()
+        val endMillis = until?.toInstant()?.toEpochMilli() ?: 0L
         if (isShowing && activeEndMillis == endMillis &&
-            activeStartDate == occurrenceStartDate && activeAppId == appId
+            activeStartDate == occurrenceStartDate && activeAppId == appId && activeCount == count
         ) {
             return true
         }
@@ -60,54 +83,70 @@ internal class SleepRoutinePauseOverlay(
 
         val screenHeight = context.resources.displayMetrics.heightPixels
         val surfaceHeight = (screenHeight * PAUSE_SURFACE_HEIGHT_RATIO).toInt()
-        val countdown = textView("00:00:00", 34f, Color.WHITE, bold = true).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val countdown = textView("00:00:00", 56f, Color.WHITE, bold = true).apply {
+            fontFeatureSettings = "tnum"
+            letterSpacing = -0.01f
             gravity = Gravity.CENTER
             contentDescription = "Time remaining until the schedule ends"
-            countdownView = this
+            if (until != null) countdownView = this
         }
         val center = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            addView(textView("Tonight’s pause", 23f, Color.WHITE, bold = true).apply {
+            addView(textView(if (until != null) "Tonight’s pause" else "Daily count limit", 22f, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
             })
             addView(spacer(4))
-            addView(textView(pausedFeedLabel(appId), 15f, Color.rgb(189, 189, 189)).apply {
+            addView(textView(
+                if (count != null) "Today's Reels and Shorts limit is reached" else pausedFeedLabel(appId),
+                14f,
+                Color.rgb(189, 189, 189),
+            ).apply {
                 gravity = Gravity.CENTER
             })
+            if (until != null && count != null) {
+                addView(spacer(4))
+                addView(textView("Sleep Routine is active too", 14f, Color.rgb(189, 189, 189)))
+            }
             addView(spacer(12))
             addView(FrameLayout(context).apply {
                 val artworkSize = 212.dp()
                 addView(ImageView(context).apply {
-                    setImageResource(R.drawable.rooko_sleep_routine)
+                    setImageResource(if (until != null) R.drawable.rooko_sleep_routine else countPoseResource(count ?: 0))
                     scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Rook resting"
+                    contentDescription = if (until != null) "Rook resting" else "Rook at today's count"
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 }, FrameLayout.LayoutParams(artworkSize, artworkSize))
-                val bubbleImage = ImageView(context).apply {
-                    setImageResource(R.drawable.rooko_sleep_routine_bubble)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    alpha = 0f
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                if (until != null) {
+                    val bubbleImage = ImageView(context).apply {
+                        setImageResource(R.drawable.rooko_sleep_routine_bubble)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        alpha = 0f
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                    bubbleOverlayView = bubbleImage
+                    addView(bubbleImage, FrameLayout.LayoutParams(artworkSize, artworkSize))
                 }
-                bubbleOverlayView = bubbleImage
-                addView(bubbleImage, FrameLayout.LayoutParams(artworkSize, artworkSize))
                 layoutParams = LinearLayout.LayoutParams(artworkSize, artworkSize)
             })
             addView(spacer(4))
-            addView(textView("UNTIL YOUR SCHEDULE ENDS", 12f, Color.rgb(189, 189, 189)))
-            addView(spacer(2))
-            addView(countdown)
+            if (until != null) {
+                addView(
+                    textView("UNTIL YOUR SCHEDULE ENDS", 12f, Color.rgb(189, 189, 189), bold = true)
+                        .apply { letterSpacing = 0.1f },
+                )
+                addView(spacer(2))
+                addView(countdown)
+            }
             addView(spacer(14))
-            addView(textView("You’ve got this.", 17f, Color.WHITE, bold = true).apply {
+            addView(textView("You’ve got this.", 16f, Color.WHITE, bold = true).apply {
                 gravity = Gravity.CENTER
             })
         }
 
         val actionMessage = textView(
-            "Skips tonight only. Your weekly schedule stays on.",
+            if (until != null) "Skips tonight only. Your weekly schedule stays on." else "",
             12f,
             Color.rgb(189, 189, 189),
         )
@@ -116,6 +155,7 @@ internal class SleepRoutinePauseOverlay(
             gravity = Gravity.CENTER_HORIZONTAL
             addView(actionButton("Return to Rooko", primary = true) {
                 val launch = Intent(context, MainActivity::class.java).apply {
+                    if (count != null) putExtra("open_daily_count_limit", true)
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -128,15 +168,17 @@ internal class SleepRoutinePauseOverlay(
                     actionMessage.text = "Could not open Rooko. Try again."
                 }
             })
-            addView(spacer(10))
-            addView(actionButton("Cancel tonight", primary = false) {
-                val startDate = activeStartDate ?: occurrenceStartDate
-                if (onCancelTonight(startDate)) {
-                    hide()
-                } else {
-                    actionMessage.text = "Could not cancel tonight. Try again."
-                }
-            })
+            if (until != null && occurrenceStartDate != null) {
+                addView(spacer(10))
+                addView(actionButton("Cancel tonight", primary = false) {
+                    val startDate = activeStartDate ?: occurrenceStartDate
+                    if (onCancelTonight(startDate)) {
+                        if (count == null) hide()
+                    } else {
+                        actionMessage.text = "Could not cancel tonight. Try again."
+                    }
+                })
+            }
             addView(spacer(8))
             addView(actionMessage)
         }
@@ -200,12 +242,13 @@ internal class SleepRoutinePauseOverlay(
         activeEndMillis = endMillis
         activeStartDate = occurrenceStartDate
         activeAppId = appId
+        activeCount = count
         return try {
             windowManager.addView(root, parameters)
             root.post {
                 if (window === root) bubbleOverlayView?.let(::startBubblePulse)
             }
-            updateCountdown()
+            if (until != null) updateCountdown()
             true
         } catch (_: SecurityException) {
             hide()
@@ -242,6 +285,7 @@ internal class SleepRoutinePauseOverlay(
         activeEndMillis = 0L
         activeStartDate = null
         activeAppId = null
+        activeCount = null
     }
 
     private fun updateCountdown() {
@@ -281,14 +325,16 @@ internal class SleepRoutinePauseOverlay(
     private fun actionButton(label: String, primary: Boolean, onClick: () -> Unit) =
         TextView(context).apply {
             text = label
-            textSize = 16f
+            textSize = 14f
+            typeface = RookoTypefaces.semiBold(context)
+            includeFontPadding = false
             gravity = Gravity.CENTER
-            minHeight = 54.dp()
+            minHeight = 52.dp()
             setPadding(16.dp(), 12.dp(), 16.dp(), 12.dp())
             setTextColor(if (primary) Color.BLACK else Color.WHITE)
             background = roundedBackground(
                 if (primary) Color.WHITE else Color.rgb(48, 48, 48),
-                18.dp().toFloat(),
+                26.dp().toFloat(),
             )
             contentDescription = label
             isClickable = true
@@ -305,7 +351,9 @@ internal class SleepRoutinePauseOverlay(
             this.text = text
             textSize = sizeSp
             setTextColor(color)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
+            typeface = if (bold) RookoTypefaces.semiBold(context) else RookoTypefaces.regular(context)
+            // Google Sans carries tall ascent/descent padding; trim it to the design's line boxes.
+            includeFontPadding = false
             gravity = Gravity.CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
@@ -314,6 +362,14 @@ internal class SleepRoutinePauseOverlay(
         "instagram" -> "Instagram Reels are paused"
         "youtube" -> "YouTube Shorts are paused"
         else -> "This short-form feed is paused"
+    }
+
+    private fun countPoseResource(count: Int): Int = when (RookCountPose.fromCount(count)) {
+        RookCountPose.READY -> R.drawable.rooko_count_ready
+        RookCountPose.STRAINED -> R.drawable.rooko_count_strained
+        RookCountPose.INJURED -> R.drawable.rooko_count_injured
+        RookCountPose.QUEASY -> R.drawable.rooko_count_queasy
+        RookCountPose.VOMITING -> R.drawable.rooko_count_vomiting
     }
 
     private fun spacer(heightDp: Int) = View(context).apply {
@@ -336,4 +392,31 @@ internal class SleepRoutinePauseOverlay(
         const val BUBBLE_PULSE_DURATION_MILLIS = 2_200L
         const val MAX_BUBBLE_OVERLAY_ALPHA = 0.75f
     }
+}
+
+/**
+ * Rooko's global UI font for native surfaces: the same Google Sans files Flutter bundles
+ * (pubspec fonts, served from flutter_assets). Falls back to the system sans if unavailable.
+ */
+internal object RookoTypefaces {
+    private const val FONT_DIR = "flutter_assets/assets/fonts/"
+    private val cache = mutableMapOf<String, Typeface>()
+
+    fun regular(context: Context): Typeface =
+        load(context, "GoogleSans-Regular.ttf", Typeface.DEFAULT)
+
+    fun semiBold(context: Context): Typeface =
+        load(context, "GoogleSans-SemiBold.ttf", Typeface.DEFAULT_BOLD)
+
+    fun preload(context: Context) {
+        regular(context)
+        semiBold(context)
+    }
+
+    @Synchronized
+    private fun load(context: Context, file: String, fallback: Typeface): Typeface =
+        cache.getOrPut(file) {
+            runCatching { Typeface.createFromAsset(context.assets, FONT_DIR + file) }
+                .getOrDefault(fallback)
+        }
 }

@@ -43,4 +43,15 @@ class FloatingCounterTotalCacheTest {
         assertFalse(cache.acceptLoad(oldScopeQuery, total = 12))
         assertEquals(0, cache.total)
     }
+
+    @Test
+    fun unloadedCacheDoesNotExposeItsZeroAsAnAuthoritativeTotal() {
+        val cache = FloatingCounterTotalCache()
+        cache.setScope("2026-11-28", setOf("instagram"))
+        assertEquals(null, cache.knownTotal)
+        cache.acceptLoad(cache.beginLoad(), total = 10)
+        assertEquals(10, cache.knownTotal)
+        cache.setScope("2026-11-29", setOf("instagram"))
+        assertEquals(null, cache.knownTotal)
+    }
 }

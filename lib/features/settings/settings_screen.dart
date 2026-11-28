@@ -26,6 +26,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onAppearanceChanged,
     this.onReturnToToday,
     this.launchPrivacyPolicy,
+    this.dailyCountLimitOpenRequest = 0,
+    this.onDailyCountLimitOpenHandled,
   });
 
   final TrackingPlatform trackingPlatform;
@@ -35,6 +37,8 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<AppAppearance> onAppearanceChanged;
   final VoidCallback? onReturnToToday;
   final PrivacyPolicyLauncher? launchPrivacyPolicy;
+  final int dailyCountLimitOpenRequest;
+  final ValueChanged<int>? onDailyCountLimitOpenHandled;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -49,12 +53,14 @@ class _SettingsScreenState extends State<SettingsScreen>
   bool _awaitingOverlayReturn = false;
   bool _settingsReturnRefreshPending = false;
   int _trackingRefreshGeneration = 0;
+  int _lastOpenedDailyCountLimitRequest = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshTracking());
+    _scheduleDailyCountLimitOpen();
   }
 
   @override
@@ -63,6 +69,22 @@ class _SettingsScreenState extends State<SettingsScreen>
     if (!setEquals(oldWidget.selectedAppIds, widget.selectedAppIds)) {
       unawaited(_refreshTracking());
     }
+    if (oldWidget.dailyCountLimitOpenRequest !=
+        widget.dailyCountLimitOpenRequest) {
+      _scheduleDailyCountLimitOpen();
+    }
+  }
+
+  void _scheduleDailyCountLimitOpen() {
+    final request = widget.dailyCountLimitOpenRequest;
+    if (request == 0 || request == _lastOpenedDailyCountLimitRequest) return;
+    _lastOpenedDailyCountLimitRequest = request;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      _openFocusTools(openDailyCountLimit: true);
+      widget.onDailyCountLimitOpenHandled?.call(request);
+    });
   }
 
   @override
@@ -350,10 +372,12 @@ class _SettingsScreenState extends State<SettingsScreen>
     await showWhatsNewSheet(context, appVersion: version);
   }
 
-  void _openFocusTools() {
+  void _openFocusTools({bool openDailyCountLimit = false}) {
+    final focusToolsKey = GlobalKey();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => FocusToolsScreen(
+          key: focusToolsKey,
           openInstagramProfile: widget.trackingPlatform.openInstagramProfile,
           openInstagramHashtag: widget.trackingPlatform.openInstagramHashtag,
           openInstagramApp: () =>
@@ -368,6 +392,14 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
       ),
     );
+    if (openDailyCountLimit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final focusContext = focusToolsKey.currentContext;
+        if (focusContext != null) {
+          unawaited(showDailyCountLimitSheet(focusContext));
+        }
+      });
+    }
   }
 
   void _returnToTodayAfterHandoff() {
@@ -531,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
               title: Text('Focus tools', style: AppTypography.cardTitle),
               subtitle: Text(
-                  'Creator, Hashtag, Long video, and Sleep routine',
+                'Creator, Hashtag, Long video, and Sleep routine',
                 style: AppTypography.supporting.copyWith(
                   color: colors.onSurfaceVariant,
                 ),

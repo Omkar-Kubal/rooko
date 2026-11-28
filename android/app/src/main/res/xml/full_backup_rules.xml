@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="rooko_sleep_routine.xml" />
+    <exclude domain="sharedpref" path="rooko_daily_count_limit.xml" />
 </full-backup-content>
