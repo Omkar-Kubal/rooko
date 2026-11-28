@@ -1,5 +1,11 @@
 # Rooko project progress
 
+## Sleep Routine device test and fixes (2026-11-28)
+
+- With the user's approval, accepted the Sleep Routine disclosure and ran a temporary schedule on OPPO CPH2565 (Instagram 457, YouTube 21.47). Reels and Shorts paused, Home screens stayed usable, Back/Return to Rooko/Cancel tonight worked, and the schedule was turned off afterwards. Details: [QA](docs/qa/2026-11-28-sleep-routine-device-test.md).
+- Fixed a critical overlay leak (duplicate unremovable pause windows that blocked the phone), dark-theme `TextButton` contrast, and the day-chip wrap. Android 219/219 (3 new overlay tests that fail on the old code), Flutter 220/220, analyzer only the three Rive infos. The chip fix is not yet installed on the device.
+- Open: YouTube picture-in-picture can keep a Short playing after leaving the paused feed; the status line does not mention a canceled night.
+
 ## Focus tools merge and Sleep Routine estimated recognition (2026-11-28)
 
 - The user asked to run the latest app and continue the blocker (Sleep Routine) work, and expressed no preference on where to continue or how to activate it. The agent therefore brought `codex/purposeful-launch` (Hashtag shelf, Long video/YouTube destinations) plus Codex's uncommitted Sleep Routine worktree changes into `main`'s working tree without committing. Codex's worktree at `C:/Users/omkar/.codex/worktrees/hashtag-shelf/sync-rot` was left unchanged. Only the Accessibility service, `progress.md`, and `context.md` overlapped; the service merged cleanly once all three versions used LF line endings, and both doc conflicts kept both sides.

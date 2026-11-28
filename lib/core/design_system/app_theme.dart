@@ -143,6 +143,15 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
       ),
       dividerTheme: DividerThemeData(color: divider, thickness: 1, space: 1),
+      // TextButton defaults to `primary`, which is the near-black #303030
+      // selected-control fill in Dark/AMOLED and is unreadable on dark
+      // dialogs. Text actions use the theme's text color instead.
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: textColor,
+          disabledForegroundColor: secondaryText,
+        ),
+      ),
     );
   }
 }

@@ -486,6 +486,9 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
                 label: Text(_weekdayLabels[day - 1]),
                 tooltip: _fullWeekday(day),
                 selected: _schedule.weekdays.contains(day),
+                // The filled, outline-free selected style marks the day; a
+                // checkmark widened the chip and wrapped it to a new row.
+                showCheckmark: false,
                 onSelected: (selected) => _toggleWeekday(day, selected),
               ),
           ],

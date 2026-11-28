@@ -37,8 +37,13 @@ internal class SleepRoutinePauseOverlay(
     private var activeStartDate: LocalDate? = null
     private var activeAppId: String? = null
 
+    /**
+     * True from a successful `addView` until removal. Attachment happens on a later frame, so
+     * checking `isAttachedToWindow` here let repeated feed events add duplicate windows that
+     * `hide()` could never remove.
+     */
     val isShowing: Boolean
-        get() = window?.isAttachedToWindow == true
+        get() = window != null
 
     fun show(
         until: ZonedDateTime,
@@ -218,7 +223,7 @@ internal class SleepRoutinePauseOverlay(
         val current = window
         window = null
         clearWindowState()
-        if (current == null || !current.isAttachedToWindow) return
+        if (current == null) return
         try {
             windowManager.removeViewImmediate(current)
         } catch (_: IllegalArgumentException) {
