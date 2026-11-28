@@ -403,6 +403,8 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
       SleepRoutineStatus.serviceUnavailable =>
         'Rooko Accessibility is not running.',
       SleepRoutineStatus.unsupportedProfile => 'A selected app version is not supported, so its feed will not be paused.',
+      SleepRoutineStatus.cancelledTonight =>
+        'Tonight’s pause is canceled. Your weekly schedule stays on.',
       SleepRoutineStatus.overlayUnavailable =>
         'The pause surface could not be shown.',
       SleepRoutineStatus.ready => 'Only recognized Reels and Shorts feeds are paused during this schedule.',

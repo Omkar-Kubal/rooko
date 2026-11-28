@@ -25,6 +25,6 @@ Device: OPPO CPH2565, Android 15, debug Rooko `1.0.0`. Targets: Instagram `457.0
 ## Open observations
 
 - After leaving YouTube, a vertical video continued in YouTube's picture-in-picture window over Rooko. Sleep Routine does not watch PiP windows, so leaving via Return to Rooko or Home may let a Short keep playing. Not fixed.
-- The status line does not say that tonight is canceled; only the "Next" preview changes.
-- Reinstalling or force-stopping Rooko on this OPPO turns its Accessibility service off; the user must re-enable it.
+- Resolved later the same day: the status line now names a canceled night (`cancelledTonight`), verified on the device.
+- Resolved for development: Accessibility loss followed force-stops (`flutter run` force-stops before install; Android removes a force-stopped package's Accessibility service). `tool/dev/Install-RookoDebug.ps1` installs without a force-stop; an install through it kept the service enabled and bound. A user force-stop from Android Settings still turns it off, and the app cannot re-enable itself.
 - Evidence covers one device and one version of each app; estimated recognition remains best-effort.

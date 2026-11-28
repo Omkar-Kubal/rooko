@@ -126,29 +126,50 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a canceled night is named in the status line', (tester) async {
+    _mockDisabledSnapshot(
+      channel,
+      targetAppIds: const <String>['instagram'],
+      enabled: true,
+      status: 'cancelledTonight',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.dark, home: const SleepRoutineScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Tonight’s pause is canceled. Your weekly schedule stays on.'),
+      findsOneWidget,
+    );
+  });
 }
 
 void _mockDisabledSnapshot(
   MethodChannel channel, {
   List<String> targetAppIds = const <String>[],
   Map<String, Object?> targets = const <String, Object?>{},
+  bool enabled = false,
+  String status = 'disabled',
 }) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, (call) async {
         expect(call.method, 'getSnapshot');
         return <String, Object?>{
           'schedule': <String, Object?>{
-            'enabled': false,
+            'enabled': enabled,
             'targetAppIds': targetAppIds,
             'weekdays': <int>[],
             'startMinuteOfDay': 1320,
             'endMinuteOfDay': 360,
           },
-          'disclosureAccepted': false,
+          'disclosureAccepted': enabled,
           'accessibilityEnabled': false,
           'serviceOperational': false,
           'targets': targets,
-          'status': 'disabled',
+          'status': status,
         };
       });
 }

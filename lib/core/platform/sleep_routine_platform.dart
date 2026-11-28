@@ -6,6 +6,7 @@ enum SleepRoutineStatus {
   needsAccessibility,
   serviceUnavailable,
   unsupportedProfile,
+  cancelledTonight,
   overlayUnavailable,
   ready,
 }

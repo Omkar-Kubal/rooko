@@ -93,6 +93,7 @@
 - The shared UI palette is black and white dominant: Light canvas/cards `#FFFFFF`; Dark canvas `#080808` and cards `#171717`; AMOLED canvas/cards `#000000`. General text colors stay black/white. Dark and AMOLED selected controls use near-black `#303030` fills with white labels and icons for contrast; neutral gray also serves supporting text, outlines, dividers, and disabled states. This supersedes the too-light `#777777` control fill. Only Rook and supported-app logos retain color. Dart `AppColors` and `AppTheme` are canonical; `web/global.css` mirrors them.
 - HugeIcons glyphs are accessed through `AppIcons` and rendered through `AppIcon`.
 - Windows build workaround: `android/gradle.properties` disables Kotlin incremental compilation because `flutter run` hit duplicate Kotlin cache registrations in plugin compile tasks. Use Android Studio's bundled JBR and the workspace SQLite temp directory for Room verification.
+- Device dev loop (2026-11-28): use `tool/dev/Install-RookoDebug.ps1` (Gradle-managed Temurin 17 build, `adb install -r`, launch without `-S`, optional `-Attach` for hot reload) instead of `flutter run`. `flutter run` force-stops the app before installing, and Android removes a force-stopped package's Accessibility service from the enabled list; Flutter's own Gradle run also picks a newer JDK that fails at `:app:kspDebugKotlin`. `-RestoreAccessibility` re-enables only Rooko's service over adb and runs only when passed.
 - Project guidance and routing live in `AGENTS.md`; local agent skills live in `.agents/skills/`.
 
 ## Durable constraints

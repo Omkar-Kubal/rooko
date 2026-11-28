@@ -140,6 +140,8 @@ class MainActivity : FlutterActivity() {
             !accessibilityEnabled -> "needsAccessibility"
             !serviceOperational -> "serviceUnavailable"
             missingProfile -> "unsupportedProfile"
+            SleepRoutineScheduleEvaluator.currentWindow(state.schedule, now)
+                ?.startDate in state.cancelledOccurrenceStartDates -> "cancelledTonight"
             SelectedAppAccessibilityService.isSleepRoutineOverlayUnavailable() -> "overlayUnavailable"
             else -> "ready"
         }

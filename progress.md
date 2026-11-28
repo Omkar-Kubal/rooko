@@ -4,7 +4,8 @@
 
 - With the user's approval, accepted the Sleep Routine disclosure and ran a temporary schedule on OPPO CPH2565 (Instagram 457, YouTube 21.47). Reels and Shorts paused, Home screens stayed usable, Back/Return to Rooko/Cancel tonight worked, and the schedule was turned off afterwards. Details: [QA](docs/qa/2026-11-28-sleep-routine-device-test.md).
 - Fixed a critical overlay leak (duplicate unremovable pause windows that blocked the phone), dark-theme `TextButton` contrast, and the day-chip wrap. Android 219/219 (3 new overlay tests that fail on the old code), Flutter 220/220, analyzer only the three Rive infos. The chip fix is not yet installed on the device.
-- Open: YouTube picture-in-picture can keep a Short playing after leaving the paused feed; the status line does not mention a canceled night.
+- Open: YouTube picture-in-picture can keep a Short playing after leaving the paused feed.
+- Follow-up (same day): Sleep Routine now reports `cancelledTonight` when the current window's occurrence is canceled; the sheet says "Tonight’s pause is canceled. Your weekly schedule stays on." (verified on the OPPO, then the schedule was turned off again). Accessibility loss was traced to force-stops (`flutter run` always runs `am force-stop`; Android drops a force-stopped package's Accessibility service). Added `tool/dev/Install-RookoDebug.ps1`; installing through it kept Rooko's service enabled and bound on the OPPO. The day-chip fix is installed and verified. Android 219/219, Flutter 221/221, analyzer only the three Rive infos.
 
 ## Focus tools merge and Sleep Routine estimated recognition (2026-11-28)
 
