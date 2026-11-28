@@ -13,6 +13,9 @@ internal object DetectorStructuralProbe {
     private const val ESTIMATOR_SUMMARY_MARKER = "detector_estimator_summary_enabled"
     private const val ESTIMATOR_SUMMARY_OUTPUT = "detector_estimator_summary.tsv"
     private const val STATUS = "detector_probe_status.tsv"
+    private const val LABEL_SHAPE_MARKER = "detector_label_shape_enabled"
+    private const val LABEL_SHAPE_OUTPUT = "detector_label_shape_summary.tsv"
+    private const val MAX_LABEL_SHAPE_ROWS = 2_000
     private const val MAX_CAPTURE_AGE_MILLIS = 10 * 60 * 1_000L
     private const val MAX_OUTPUT_BYTES = 128 * 1_024L
     private const val MAX_ESTIMATOR_OUTPUT_BYTES = 32 * 1_024L
@@ -20,6 +23,8 @@ internal object DetectorStructuralProbe {
     private val estimatorSummaryCounts = sortedMapOf<String, Int>()
     private var estimatorSummaryDirty = false
     private var lastEstimatorSummaryFlushAt = 0L
+    private val labelShapeCounts = sortedMapOf<String, Int>()
+    private var labelShapeDirty = false
 
     fun isEnabled(context: Context): Boolean {
         if (!BuildConfig.DEBUG) return false
@@ -53,6 +58,7 @@ internal object DetectorStructuralProbe {
         BoundedProbeOutput.appendLine(output, line, MAX_OUTPUT_BYTES)
     }
 
+    @Synchronized
     fun recordEstimatorOutcome(
         context: Context,
         appId: String,
@@ -77,8 +83,49 @@ internal object DetectorStructuralProbe {
         )
     }
 
+    /**
+     * A third debug-only marker enables aggregate label-shape rows: static resource names and
+     * coarse categories only, never labels, digests, item identifiers, or timestamps.
+     */
+    fun isLabelShapeEnabled(context: Context): Boolean {
+        if (!BuildConfig.DEBUG) return false
+        val marker = File(context.filesDir, LABEL_SHAPE_MARKER)
+        if (!marker.exists()) return false
+        if (System.currentTimeMillis() - marker.lastModified() > MAX_CAPTURE_AGE_MILLIS) {
+            marker.delete()
+            return false
+        }
+        return true
+    }
+
+    /** Thread-safe: called from the item-scan worker. Rows must come from the formatter. */
+    @Synchronized
+    fun recordLabelShapeRows(rows: List<String>) {
+        rows.forEach { row ->
+            if (row in labelShapeCounts || labelShapeCounts.size < MAX_LABEL_SHAPE_ROWS) {
+                labelShapeCounts[row] = (labelShapeCounts[row] ?: 0) + 1
+                labelShapeDirty = true
+            }
+        }
+    }
+
+    @Synchronized
+    private fun flushLabelShapeSummary(context: Context) {
+        if (!isLabelShapeEnabled(context)) {
+            labelShapeCounts.clear()
+            labelShapeDirty = false
+            return
+        }
+        if (!labelShapeDirty) return
+        val rows = labelShapeCounts.entries.joinToString("\n") { (row, count) -> "$row\t$count" }
+        File(context.filesDir, LABEL_SHAPE_OUTPUT).writeText(rows, Charsets.UTF_8)
+        labelShapeDirty = false
+    }
+
     /** Writes aggregate categories only; no event sequence or content is retained. */
+    @Synchronized
     fun flushEstimatorSummary(context: Context) {
+        flushLabelShapeSummary(context)
         if (!isEstimatorSummaryEnabled(context)) {
             estimatorSummaryCounts.clear()
             estimatorSummaryDirty = false
@@ -123,6 +170,12 @@ internal enum class EstimatorProbeCategory {
     RESULT_ROOT_OTHER_PACKAGE,
     ITEM_NODE_FOUND,
     ITEM_NODE_MISSING,
+    ITEM_NODES_VISIBLE_0,
+    ITEM_NODES_VISIBLE_1,
+    ITEM_NODES_VISIBLE_2,
+    ITEM_NODES_VISIBLE_3_PLUS,
+    ITEM_NODE_DOMINANT,
+    ITEM_NODE_AMBIGUOUS,
     ITEM_SCAN_STARTED,
     ITEM_SCAN_QUEUED,
     ITEM_SCAN_DROPPED,
@@ -134,6 +187,7 @@ internal enum class EstimatorProbeCategory {
     WORKER_1000_TO_1999_MS,
     WORKER_2000_MS_OR_MORE,
     LABELS_EMPTY,
+    IDENTITY_LABELS_ALL_VOLATILE,
     SPONSORED_ITEM,
     HASH_AVAILABLE,
     HASH_MISSING,

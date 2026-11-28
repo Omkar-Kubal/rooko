@@ -36,7 +36,7 @@
   </style>
 
   <h1 id="rooko-privacy-title">Rooko Privacy Policy</h1>
-  <p class="updated">Last updated: November 19, 2026</p>
+  <p class="updated">Last updated: November 26, 2026</p>
   <p>
     Rooko helps you understand activity in Instagram Reels and YouTube Shorts.
     This policy explains what the Android app uses, where it is kept, when the
@@ -47,7 +47,7 @@
   <p>Rooko stores the following in Android's private app storage:</p>
   <ul>
     <li>Your selected apps, appearance choice, consent, and counter settings.</li>
-    <li>Instagram creator handles you choose to save, kept in Rooko's private app storage so you can reopen those profile links. Rooko does not send these handles to its servers or analytics.</li>
+    <li>Instagram creator handles, hashtags, and YouTube destination links and optional names you choose to save, kept in Rooko's private app storage so you can reopen those profiles, searches, or destinations. Rooko does not send them to its servers, analytics, or counting records.</li>
     <li>Combined and per-app daily counts, hourly count totals, daily coverage information, and approximate daily observed-feed time.</li>
     <li>Individual accepted-count times for up to seven days; older event times are removed while daily totals remain.</li>
     <li>Detailed coverage-gap records for up to 30 days.</li>
@@ -57,11 +57,16 @@
   </ul>
   <p>
     Daily totals, hourly aggregates, coverage summaries, observed-time
-    aggregates, legacy correction records, creator handles, and settings remain on the device
+    aggregates, legacy correction records, creator handles, saved hashtags,
+    YouTube destination links and names, and settings remain on the device
     until you clear Rooko's app storage or uninstall Rooko. In-app export and deletion are not
     currently available. To clear local data, open Android Settings, choose
     Apps, choose Rooko, open Storage, and select Clear storage. Android backup
     settings may restore eligible app data.
+  </p>
+  <p>
+    YouTube search text entered in the Long video screen is used only for the
+    selected app or browser handoff. Rooko does not save or log that query.
   </p>
 
   <h2>Accessibility and counting</h2>
@@ -74,6 +79,22 @@
     for duplicate handling. Raw labels are not saved. Rooko does not save
     messages, images, audio, video, screenshots, or full Accessibility trees.
     You can turn off Accessibility access at any time in Android Settings.
+  </p>
+  <p>
+    Sleep Routine is optional and uses a separate in-app disclosure and consent.
+    While it is enabled, Rooko briefly checks foreground app changes so it can
+    remove the pause when you leave Instagram or YouTube. It inspects bounded
+    visible resource identifiers only inside selected, supported Instagram
+    Reels or YouTube Shorts feeds. Outside those target apps it uses window
+    change package metadata only; it does not inspect nodes, sources, or text,
+    and foreground package names are not added to tracking records, Analytics,
+    or logs. This Sleep-only check does not save feed content, create count
+    records, or add observed-feed time. It is
+    separate from your tracking consent. Your selected apps, weekdays, start
+    and end times, and canceled occurrence dates are stored on this device and
+    excluded from cloud backup and device transfer. If Accessibility access,
+    a supported profile, or the pause surface is unavailable, Sleep Routine
+    does not claim to pause the feed.
   </p>
 
   <h2>Observed time</h2>

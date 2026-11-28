@@ -11,6 +11,8 @@ internal data class DebugTextProfile(
     val versionName: String,
     val feedMarkerIds: Set<String>,
     val itemNodeId: String,
+    /** Static IDs read before item labels; chosen from content-free label-shape runs. */
+    val anchorViewIds: List<String> = emptyList(),
 ) {
     fun isRecognizedFeed(viewIds: Set<String>): Boolean =
         feedMarkerIds.isNotEmpty() &&
@@ -24,6 +26,8 @@ internal object DebugTextProfiles {
             "instagram", "com.instagram.android", "",
             setOf("clips_viewer_view_pager", "clips_video_container"),
             "clips_caption_component",
+            // Instagram 457 label-shape run (2026-11-28): both changed once per transition.
+            listOf("clips_author_username", "clips_media_component"),
         ),
         DebugTextProfile(
             "youtube", "com.google.android.youtube", "",

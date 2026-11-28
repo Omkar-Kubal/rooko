@@ -142,6 +142,151 @@ void main() {
     );
   });
 
+  test('opens an Instagram hashtag through the typed native bridge', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          received = call;
+          return true;
+        });
+
+    final opened = await platform.openInstagramHashtag('#हिंदी_किताबें');
+
+    expect(opened, isTrue);
+    expect(received?.method, 'openInstagramHashtag');
+    expect(
+      (received?.arguments as Map<Object?, Object?>)['tag'],
+      'हिंदी_किताबें',
+    );
+  });
+
+  test(
+    'opens a canonical YouTube destination through the typed bridge',
+    () async {
+      MethodCall? received;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            received = call;
+            return true;
+          });
+
+      final opened = await platform.openYoutubeDestination(
+        'https://youtu.be/Abcdef_1234?si=tracking',
+      );
+
+      expect(opened, isTrue);
+      expect(received?.method, 'openYoutubeDestination');
+      expect(
+        (received?.arguments as Map<Object?, Object?>)['url'],
+        'https://www.youtube.com/watch?v=Abcdef_1234',
+      );
+    },
+  );
+
+  test('opens a YouTube search through the typed bridge', () async {
+    MethodCall? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          received = call;
+          return true;
+        });
+
+    final opened = await platform.openYoutubeSearch('  हिंदी & fitness  ');
+
+    expect(opened, isTrue);
+    expect(received?.method, 'openYoutubeSearch');
+    expect(
+      (received?.arguments as Map<Object?, Object?>)['query'],
+      'हिंदी & fitness',
+    );
+  });
+
+  test(
+    'opens a validated destination in a browser through the typed bridge',
+    () async {
+      MethodCall? received;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            received = call;
+            return true;
+          });
+
+      final opened = await platform.openExternalBrowser(
+        Uri.parse('https://www.youtube.com/results?search_query=fitness'),
+      );
+
+      expect(opened, isTrue);
+      expect(received?.method, 'openExternalBrowser');
+      expect(
+        (received?.arguments as Map<Object?, Object?>)['url'],
+        'https://www.youtube.com/results?search_query=fitness',
+      );
+    },
+  );
+
+  test(
+    'rejects invalid browser URLs without invoking the native channel',
+    () async {
+      var invocations = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            invocations++;
+            return true;
+          });
+
+      expect(
+        await platform.openExternalBrowser(
+          Uri.parse('https://youtube.com.evil.test/path'),
+        ),
+        isFalse,
+      );
+      expect(
+        await platform.openExternalBrowser(Uri.parse('http://instagram.com/a')),
+        isFalse,
+      );
+      expect(invocations, 0);
+    },
+  );
+
+  test('rejects invalid YouTube destinations and searches without invoking channel', () async {
+    var invocations = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          invocations++;
+          return true;
+        });
+
+    expect(
+      await platform.openYoutubeDestination(
+        'https://youtube.com.evil.test/watch?v=Abcdef_1234',
+      ),
+      isFalse,
+    );
+    expect(await platform.openYoutubeSearch('  '), isFalse);
+    expect(await platform.openYoutubeSearch('one\ntwo'), isFalse);
+    expect(await platform.openYoutubeSearch('query\t'), isFalse);
+    expect(await platform.openYoutubeSearch('\nquery'), isFalse);
+    expect(await platform.openYoutubeSearch('query\u0085'), isFalse);
+    expect(await platform.openYoutubeSearch('x' * 201), isFalse);
+    expect(await platform.openYoutubeSearch('${' ' * 201}x'), isFalse);
+    expect(invocations, 0);
+  });
+
+  test(
+    'rejects an invalid hashtag without calling the native bridge',
+    () async {
+      var invoked = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            invoked = true;
+            return true;
+          });
+
+      expect(await platform.openInstagramHashtag('two words'), isFalse);
+      expect(invoked, isFalse);
+    },
+  );
+
   test(
     'persists affirmative consent before requesting Android access',
     () async {

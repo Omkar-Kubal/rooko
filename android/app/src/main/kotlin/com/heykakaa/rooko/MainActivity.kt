@@ -3,6 +3,7 @@ package com.heykakaa.rooko
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,10 +15,12 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.time.LocalDate
+import java.util.Locale
 import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private lateinit var trackingChannel: MethodChannel
+    private lateinit var sleepRoutineChannel: MethodChannel
     private val detectorVersionRegistry by lazy { DetectorVersionRegistry(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +49,129 @@ class MainActivity : FlutterActivity() {
             TRACKING_CHANNEL,
         )
         trackingChannel.setMethodCallHandler(::handleTrackingMethod)
+        sleepRoutineChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SLEEP_ROUTINE_CHANNEL,
+        )
+        sleepRoutineChannel.setMethodCallHandler(::handleSleepRoutineMethod)
+    }
+
+    private fun handleSleepRoutineMethod(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            val store = SleepRoutineStore(applicationContext)
+            when (call.method) {
+                "getSnapshot" -> result.success(buildSleepRoutineSnapshot(store))
+                "saveSchedule" -> {
+                    val input = call.argument<Map<String, Any?>>("schedule")
+                        ?: throw IllegalArgumentException("A schedule is required")
+                    val schedule = SleepRoutineSchedule(
+                        enabled = input["enabled"] as? Boolean ?: false,
+                        targetAppIds = (input["targetAppIds"] as? List<*>)
+                            .orEmpty().filterIsInstance<String>().toSet(),
+                        weekdays = (input["weekdays"] as? List<*>)
+                            .orEmpty().mapNotNull { value ->
+                                (value as? Number)?.toInt()?.let {
+                                    runCatching { java.time.DayOfWeek.of(it) }.getOrNull()
+                                }
+                            }.toSet(),
+                        startMinuteOfDay = (input["startMinuteOfDay"] as? Number)?.toInt()
+                            ?: SleepRoutineSchedule.DEFAULT_START_MINUTE,
+                        endMinuteOfDay = (input["endMinuteOfDay"] as? Number)?.toInt()
+                            ?: SleepRoutineSchedule.DEFAULT_END_MINUTE,
+                    )
+                    if (schedule.enabled && !store.load().disclosureAccepted) {
+                        throw IllegalStateException("Sleep Routine disclosure is required")
+                    }
+                    store.saveSchedule(schedule)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "setDisclosureConsent" -> {
+                    store.setDisclosureConsent(call.argument<Boolean>("accepted") == true)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "setEnabled" -> {
+                    store.setEnabled(call.argument<Boolean>("enabled") == true)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "cancelCurrentOccurrence" -> {
+                    val cancelled = store.cancelCurrentOccurrence()
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(cancelled?.toString())
+                }
+                "openAccessibilitySettings" -> result.success(openSleepRoutineAccessibilitySettings())
+                else -> result.notImplemented()
+            }
+        } catch (error: Exception) {
+            result.error(
+                "SLEEP_ROUTINE_ERROR",
+                error.message ?: "Sleep Routine request failed.",
+                null,
+            )
+        }
+    }
+
+    private fun buildSleepRoutineSnapshot(store: SleepRoutineStore): Map<String, Any?> {
+        val now = java.time.ZonedDateTime.now()
+        val state = store.load(now)
+        val registry = detectorVersionRegistry.readVerified()
+        val targets = SupportedAppsNative.all.associate { app ->
+            val versionName = installedVersion(app.packageName)
+            val sleepProfile = versionName?.let {
+                SleepRoutineFeedProfiles.resolve(app.packageName, it, registry)
+            }
+            app.appId to mapOf(
+                "installed" to (versionName != null),
+                "profileSupported" to (sleepProfile != null),
+                "profileEstimated" to (sleepProfile?.estimated == true),
+            )
+        }
+        val accessibilityEnabled = SelectedAppAccessibilityService.isEnabled(this)
+        val serviceOperational = SelectedAppAccessibilityService.isOperational()
+        val missingProfile = state.schedule.targetAppIds.any { appId ->
+            val target = targets[appId] as? Map<*, *>
+            target?.get("profileSupported") != true
+        }
+        val status = when {
+            !state.schedule.enabled -> "disabled"
+            !state.disclosureAccepted -> "needsConsent"
+            !accessibilityEnabled -> "needsAccessibility"
+            !serviceOperational -> "serviceUnavailable"
+            missingProfile -> "unsupportedProfile"
+            SelectedAppAccessibilityService.isSleepRoutineOverlayUnavailable() -> "overlayUnavailable"
+            else -> "ready"
+        }
+        val nextWindow = SleepRoutineScheduleEvaluator.nextWindow(
+            state.schedule,
+            now,
+            state.cancelledOccurrenceStartDates,
+        )
+        return mapOf(
+            "schemaVersion" to 1,
+            "schedule" to mapOf(
+                "enabled" to state.schedule.enabled,
+                "targetAppIds" to state.schedule.targetAppIds.sorted(),
+                "weekdays" to state.schedule.weekdays.map { it.value }.sorted(),
+                "startMinuteOfDay" to state.schedule.startMinuteOfDay,
+                "endMinuteOfDay" to state.schedule.endMinuteOfDay,
+            ),
+            "disclosureAccepted" to state.disclosureAccepted,
+            "accessibilityEnabled" to accessibilityEnabled,
+            "serviceOperational" to serviceOperational,
+            "status" to status,
+            "targets" to targets,
+            "nextWindowStartMillis" to nextWindow?.startsAt?.toInstant()?.toEpochMilli(),
+            "nextWindowEndMillis" to nextWindow?.endsAt?.toInstant()?.toEpochMilli(),
+        )
+    }
+
+    private fun openSleepRoutineAccessibilitySettings(): Boolean = try {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun handleTrackingMethod(call: MethodCall, result: MethodChannel.Result) {
@@ -151,6 +277,22 @@ class MainActivity : FlutterActivity() {
 
             "openInstagramProfile" -> {
                 result.success(openInstagramProfile(call.argument<String>("handle")))
+            }
+
+            "openInstagramHashtag" -> {
+                result.success(openInstagramHashtag(call.argument<String>("tag")))
+            }
+
+            "openYoutubeDestination" -> {
+                result.success(openYoutubeDestination(call.argument<String>("url")))
+            }
+
+            "openYoutubeSearch" -> {
+                result.success(openYoutubeSearch(call.argument<String>("query")))
+            }
+
+            "openExternalBrowser" -> {
+                result.success(openExternalBrowser(call.argument<String>("url")))
             }
 
             "openSupportedAppSettings" -> {
@@ -308,6 +450,119 @@ class MainActivity : FlutterActivity() {
                 .setPackage("com.instagram.android")
             if (intent.resolveActivity(packageManager) == null) return false
             startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openInstagramHashtag(tag: String?): Boolean {
+        val normalizedTag = tag?.lowercase(Locale.ROOT) ?: return false
+        if (!isValidInstagramHashtag(normalizedTag)) return false
+
+        return try {
+            val encodedTag = Uri.encode(normalizedTag)
+            val searchUri = Uri.parse(
+                "https://www.instagram.com/explore/tags/$encodedTag/",
+            )
+            val intent = Intent(Intent.ACTION_VIEW, searchUri)
+                .setPackage("com.instagram.android")
+            if (intent.resolveActivity(packageManager) == null) return false
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isValidInstagramHashtag(tag: String): Boolean {
+        if (tag.codePointCount(0, tag.length) !in 1..100) return false
+        var index = 0
+        while (index < tag.length) {
+            val codePoint = tag.codePointAt(index)
+            val type = Character.getType(codePoint)
+            val supported = Character.isLetter(codePoint) ||
+                type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt() ||
+                type == Character.DECIMAL_DIGIT_NUMBER.toInt() ||
+                type == Character.LETTER_NUMBER.toInt() ||
+                type == Character.OTHER_NUMBER.toInt() ||
+                codePoint == '_'.code
+            if (!supported) return false
+            index += Character.charCount(codePoint)
+        }
+        return true
+    }
+
+    private fun openYoutubeDestination(url: String?): Boolean {
+        val canonicalUrl = YoutubeDestinationUrlValidator.canonicalize(url) ?: return false
+        return openYoutubeUri(Uri.parse(canonicalUrl))
+    }
+
+    private fun openYoutubeSearch(query: String?): Boolean {
+        val normalizedQuery = YoutubeSearchQueryValidator.normalize(query) ?: return false
+        val searchUri = Uri.parse("https://www.youtube.com/results")
+            .buildUpon()
+            .appendQueryParameter("search_query", normalizedQuery)
+            .build()
+        return openYoutubeUri(searchUri)
+    }
+
+    private fun openYoutubeUri(uri: Uri): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+                .setPackage(YOUTUBE_PACKAGE)
+            if (intent.resolveActivity(packageManager) == null) return false
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openExternalBrowser(url: String?): Boolean {
+        val canonicalUrl = ExternalBrowserUrlValidator.canonicalize(url) ?: return false
+        val uri = Uri.parse(canonicalUrl)
+        val browserDiscovery = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_APP_BROWSER)
+        val browserPackages = packageManager.queryIntentActivities(
+            browserDiscovery,
+            PackageManager.MATCH_DEFAULT_ONLY,
+        ).mapNotNull { it.activityInfo?.packageName }.distinct()
+        if (browserPackages.isEmpty()) return false
+
+        val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val resolvedPackage = packageManager.resolveActivity(
+            viewIntent,
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName
+        if (resolvedPackage != null && resolvedPackage in browserPackages) {
+            return try {
+                startActivity(Intent(viewIntent).setPackage(resolvedPackage))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        val browserIntents = browserPackages.mapNotNull { packageName ->
+            val explicitIntent = Intent(viewIntent).setPackage(packageName)
+            explicitIntent.takeIf { it.resolveActivity(packageManager) != null }
+        }
+        if (browserIntents.isEmpty()) return false
+        return try {
+            if (browserIntents.size == 1) {
+                startActivity(browserIntents.single())
+            } else {
+                val chooser = Intent.createChooser(browserIntents.first(), "Open in browser")
+                chooser.putParcelableArrayListExtra(
+                    Intent.EXTRA_INITIAL_INTENTS,
+                    ArrayList(browserIntents.drop(1)),
+                )
+                startActivity(chooser)
+            }
             true
         } catch (_: Exception) {
             false
@@ -489,7 +744,9 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         private const val SPLASH_SCREEN_MIN_DURATION_MILLIS = 1_500L
+        private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
+        private const val SLEEP_ROUTINE_CHANNEL = "com.heykakaa.rooko/sleep_routine_v1"
         const val ITEM_IDENTITY_SALT_KEY = "item_identity_salt"
         const val PROGRESS_SCHEMA_VERSION = 1
         private const val SUPPORT_EMAIL = "omkarkubal@protonmail.com"

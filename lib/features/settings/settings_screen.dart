@@ -24,6 +24,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onSelectedAppIdsChanged,
     required this.appearance,
     required this.onAppearanceChanged,
+    this.onReturnToToday,
     this.launchPrivacyPolicy,
   });
 
@@ -32,6 +33,7 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function(Set<String> appIds) onSelectedAppIdsChanged;
   final AppAppearance appearance;
   final ValueChanged<AppAppearance> onAppearanceChanged;
+  final VoidCallback? onReturnToToday;
   final PrivacyPolicyLauncher? launchPrivacyPolicy;
 
   @override
@@ -353,9 +355,25 @@ class _SettingsScreenState extends State<SettingsScreen>
       MaterialPageRoute<void>(
         builder: (_) => FocusToolsScreen(
           openInstagramProfile: widget.trackingPlatform.openInstagramProfile,
+          openInstagramHashtag: widget.trackingPlatform.openInstagramHashtag,
+          openInstagramApp: () =>
+              widget.trackingPlatform.openSupportedApp('instagram'),
+          openYoutubeDestination:
+              widget.trackingPlatform.openYoutubeDestination,
+          openYoutubeSearch: widget.trackingPlatform.openYoutubeSearch,
+          openYoutubeApp: () =>
+              widget.trackingPlatform.openSupportedApp('youtube'),
+          openExternalBrowser: widget.trackingPlatform.openExternalBrowser,
+          onSuccessfulLaunch: _returnToTodayAfterHandoff,
         ),
       ),
     );
+  }
+
+  void _returnToTodayAfterHandoff() {
+    final returnToToday = widget.onReturnToToday;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    returnToToday?.call();
   }
 
   Future<void> _showHelpAndFeedback() async {
@@ -510,16 +528,23 @@ class _SettingsScreenState extends State<SettingsScreen>
             ListTile(
               key: const ValueKey('settings-focus-tools'),
               contentPadding: EdgeInsets.zero,
-              onTap: _openFocusTools,
               leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
               title: Text('Focus tools', style: AppTypography.cardTitle),
               subtitle: Text(
-                'Creator shelf',
+                  'Creator, Hashtag, Long video, and Sleep routine',
                 style: AppTypography.supporting.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              trailing: const AppIcon(icon: AppIcons.next),
+              trailing: IconButton(
+                key: const ValueKey('settings-focus-tools-open'),
+                tooltip: 'Open Focus tools',
+                onPressed: _openFocusTools,
+                icon: const AppIcon(
+                  icon: AppIcons.next,
+                  semanticLabel: 'Open Focus tools',
+                ),
+              ),
             ),
           ],
         ),

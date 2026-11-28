@@ -8,18 +8,21 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.ArrayDeque
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -42,11 +45,13 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         val commentsVisible: Boolean,
         val transientGap: Boolean,
         val itemNode: AccessibilityNodeInfo? = null,
+        val anchorLabels: List<String> = emptyList(),
     )
 
     private data class PendingDebugItemScan(
         val profile: DebugTextProfile,
         val itemNode: AccessibilityNodeInfo,
+        val anchorLabels: List<String>,
         val sampledAtMillis: Long,
         val generation: Long,
     )
@@ -96,10 +101,38 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     private var detector: ReelDetector? = null
     private var debugCounter: DebugEventEstimateCounter? = null
     private var debugHasher: DebugTextKeyHasher? = null
+    private val labelStabilityTracker = LabelStabilityTracker()
+    private var probeSummaryFlushScheduled = false
     private lateinit var detectorVersionRegistry: DetectorVersionRegistry
     private var verifiedDetectorRegistry: VerifiedDetectorRegistry? = null
     private var countStore: RoomCountStore? = null
     private var floatingCounter: FloatingCounterOverlay? = null
+    private var sleepRoutinePauseOverlay: SleepRoutinePauseOverlay? = null
+    private var sleepRoutineForegroundPackage: String? = null
+    private var sleepRoutineOverlayUnavailable = false
+    private var sleepRoutineBoundaryAtMillis: Long? = null
+    private var lastSleepRoutineRootScanAtMillis = 0L
+    private var pendingSleepRoutineScanPackage: String? = null
+    private val sleepRoutineStore by lazy { SleepRoutineStore(applicationContext) }
+    private var sleepRoutineState = SleepRoutineState(
+        schedule = SleepRoutineSchedule.disabled(),
+        disclosureAccepted = false,
+        cancelledOccurrenceStartDates = emptySet(),
+    )
+    private val sleepRoutineBoundaryRunnable = Runnable {
+        sleepRoutineBoundaryAtMillis = null
+        refreshSleepRoutineOverlay()
+    }
+    private val sleepRoutineTrailingScanRunnable = Runnable {
+        val pendingPackage = pendingSleepRoutineScanPackage
+        pendingSleepRoutineScanPackage = null
+        if (pendingPackage != null && pendingPackage == sleepRoutineForegroundPackage) {
+            observeSleepRoutineFeed(
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                pendingPackage,
+            )
+        }
+    }
     private var itemIdentityHasher: AppScopedIdentityHasher? = null
     private var lastContentChangeProcessedAt = 0L
     private var identityRelationCaptureWasActive = false
@@ -118,17 +151,31 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    hideSleepRoutinePauseOverlay()
                     val target = observedFeedTimeTarget ?: return
                     stopObservedFeedTime()
                     screenOffResumeTarget = target
                 }
                 Intent.ACTION_SCREEN_ON -> {
-                    val target = screenOffResumeTarget ?: return
+                    val target = screenOffResumeTarget
                     screenOffResumeTarget = null
+                    invalidateSleepRoutineBoundary()
+                    if (target != null) {
+                        handler.postDelayed(
+                            { resumeObservedFeedTime(target) },
+                            SCREEN_ON_RECHECK_DELAY_MILLIS,
+                        )
+                    }
                     handler.postDelayed(
-                        { resumeObservedFeedTime(target) },
+                        { refreshSleepRoutineOverlay() },
                         SCREEN_ON_RECHECK_DELAY_MILLIS,
                     )
+                }
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_DATE_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED -> {
+                    invalidateSleepRoutineBoundary()
+                    refreshSleepRoutineOverlay()
                 }
             }
         }
@@ -161,48 +208,55 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             scheduleObservedFeedHeartbeat()
         }
     }
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
         serviceHealth.onServiceConnected()
         registerScreenStateReceiver()
         val preferences = trackingPreferences()
-        val installSalt = preferences.getString(ITEM_IDENTITY_SALT_KEY, null)
-            ?: UUID.randomUUID().toString().also {
-                preferences.edit().putString(ITEM_IDENTITY_SALT_KEY, it).apply()
-            }
-        val backend = SharedPreferencesBackend(preferences)
-        countStore = RoomCountStore(
-            ProgressRepositoryProvider.get(this),
-            installSalt = installSalt,
-        )
         floatingCounter = FloatingCounterOverlay(this) {
             trackingPreferences().edit().putBoolean(BUBBLE_ENABLED_KEY, false).apply()
         }
-        itemIdentityHasher = AppScopedIdentityHasher(backend)
+        sleepRoutinePauseOverlay = SleepRoutinePauseOverlay(
+            context = this,
+            onCancelTonight = { startDate ->
+                val cancelled = sleepRoutineStore.cancelOccurrence(startDate)
+                if (cancelled) {
+                    sleepRoutineOverlayUnavailable = false
+                    refreshSleepRoutineOverlay()
+                }
+                cancelled
+            },
+            onWindowDetached = { sleepRoutineOverlayUnavailable = true },
+        )
         detectorVersionRegistry = DetectorVersionRegistry(this)
         verifiedDetectorRegistry = detectorVersionRegistry.readVerified()
-        detector = ReelDetector(DetectorProfiles.all(verifiedDetectorRegistry), countStore!!)
-        debugCounter = DebugEventEstimateCounter(countStore!!)
-        debugHasher = DebugTextKeyHasher()
         consentAcknowledged = preferences.getBoolean(CONSENT_ACKNOWLEDGED_KEY, false)
+        sleepRoutineState = sleepRoutineStore.load()
         updateSelectedAppIds(
             preferences.getStringSet(SELECTED_APP_IDS_KEY, emptySet()) ?: emptySet(),
         )
+        rootInActiveWindow?.let { root ->
+            sleepRoutineForegroundPackage = root.packageName?.toString()
+                ?.takeUnless { it == packageName }
+            root.recycle()
+        }
+        refreshSleepRoutineOverlay()
         seedVisibleEstimateOnConnect()
         observedSelectedProfileFingerprint = profileFingerprint(
             selectedProfiles(selectedAppIds, verifiedDetectorRegistry),
         )
-        counterDayRollover.recordCountUpdate(LocalDate.now())
-        detectorVersionRegistry.refreshAsync { registry ->
-            handler.post {
-                if (instance === this) replaceDetectorRegistry(registry)
+        if (selectedAppIds.isNotEmpty()) {
+            counterDayRollover.recordCountUpdate(LocalDate.now())
+        }
+        if (selectedAppIds.isNotEmpty()) {
+            detectorVersionRegistry.refreshAsync { registry ->
+                handler.post {
+                    if (instance === this) replaceDetectorRegistry(registry)
+                }
             }
         }
-        handler.removeCallbacks(detectorRegistryRefreshRunnable)
-        handler.postDelayed(detectorRegistryRefreshRunnable, REGISTRY_REFRESH_INTERVAL_MILLIS)
-        scheduleDayVerificationCheckpoint()
+        if (selectedAppIds.isNotEmpty()) scheduleDayVerificationCheckpoint()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -212,9 +266,25 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         // The application overlay emits events under our own package. The
         // Activity hides it in onResume; its own view events must not close it.
         if (packageName == this.packageName) {
-            DetectorStructuralProbe.flushEstimatorSummary(this)
+            if (selectedAppIds.isNotEmpty() && consentAcknowledged) {
+                DetectorStructuralProbe.flushEstimatorSummary(this)
+            }
             return
         }
+        val sleepOnlyEnabled = selectedAppIds.isEmpty() &&
+            sleepRoutineState.disclosureAccepted && sleepRoutineState.schedule.enabled
+        val sleepTargetPackages = if (sleepOnlyEnabled) {
+            SupportedAppsNative.all
+                .filter { it.appId in sleepRoutineState.schedule.targetAppIds }
+                .map { it.packageName }
+                .toSet()
+        } else emptySet()
+        if (sleepOnlyEnabled && event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            packageName !in sleepTargetPackages
+        ) {
+            return
+        }
+        observeSleepRoutineFeed(event.eventType, packageName)
         val activeCounterPackageName = activeCounterFeedAppId?.let { appId ->
             SupportedAppsNative.byId(appId)?.packageName
         }
@@ -451,9 +521,15 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         screenOffResumeTarget = null
         stopObservedFeedTime()
         hideFloatingCounterImmediately()
+        hideSleepRoutinePauseOverlay()
+        sleepRoutineForegroundPackage = null
+        handler.removeCallbacks(sleepRoutineBoundaryRunnable)
+        sleepRoutineBoundaryAtMillis = null
+        handler.removeCallbacks(sleepRoutineTrailingScanRunnable)
+        pendingSleepRoutineScanPackage = null
         clearDebugState()
         serviceHealth.onInterrupt()
-        recordCoverageGap()
+        if (selectedAppIds.isNotEmpty()) recordCoverageGap()
         clearUniqueIdRelationState()
         (activeItems.keys + confirmationChecks.keys + selectedAppIds).toList().forEach { appId ->
             clearActiveItem(appId)
@@ -463,18 +539,28 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        DetectorStructuralProbe.flushEstimatorSummary(this)
+        if (consentAcknowledged && selectedAppIds.isNotEmpty()) {
+            DetectorStructuralProbe.flushEstimatorSummary(this)
+        }
         stopObservedFeedTime()
         unregisterScreenStateReceiver()
         hideFloatingCounterImmediately()
+        hideSleepRoutinePauseOverlay()
+        sleepRoutineForegroundPackage = null
         clearDebugState()
         floatingCounter = null
-        if (serviceHealth.isOperational) recordCoverageGap()
+        if (serviceHealth.isOperational && selectedAppIds.isNotEmpty()) {
+            recordCoverageGap()
+        }
         serviceHealth.onServiceDisconnected()
         clearUniqueIdRelationState()
         handler.removeCallbacks(detectorRegistryRefreshRunnable)
         handler.removeCallbacks(dayVerificationRunnable)
         handler.removeCallbacks(observedFeedHeartbeatRunnable)
+        handler.removeCallbacks(sleepRoutineBoundaryRunnable)
+        sleepRoutineBoundaryAtMillis = null
+        handler.removeCallbacks(sleepRoutineTrailingScanRunnable)
+        pendingSleepRoutineScanPackage = null
         observedFeedHeartbeatScheduled = false
         (activeItems.keys + confirmationChecks.keys + selectedAppIds).toList().forEach { appId ->
             clearActiveItem(appId)
@@ -793,6 +879,9 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -1119,7 +1208,9 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         debugCounter?.suppressInitialItem(profile.appId)
         val itemNode = snapshot.itemNode
         if (itemNode != null) {
-            scanDebugItemKeyAsync(profile, itemNode, SystemClock.elapsedRealtime())
+            scanDebugItemKeyAsync(
+                profile, itemNode, snapshot.anchorLabels, SystemClock.elapsedRealtime(),
+            )
         } else {
             val now = SystemClock.elapsedRealtime()
             processDebugEstimateKey(profile, null, now)
@@ -1192,7 +1283,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         val itemNode = snapshot.itemNode
         if (itemNode != null) {
             recordEstimatorProbe(profile, EstimatorProbeCategory.ITEM_NODE_FOUND)
-            scanDebugItemKeyAsync(profile, itemNode, now)
+            scanDebugItemKeyAsync(profile, itemNode, snapshot.anchorLabels, now)
         } else {
             recordEstimatorProbe(profile, EstimatorProbeCategory.ITEM_NODE_MISSING)
             processDebugEstimateKey(profile, null, now)
@@ -1210,6 +1301,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     private fun scanDebugItemKeyAsync(
         profile: DebugTextProfile,
         itemNode: AccessibilityNodeInfo,
+        anchorLabels: List<String>,
         sampledAtMillis: Long,
     ) {
         val appId = profile.appId
@@ -1227,6 +1319,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         val scan = PendingDebugItemScan(
             profile = profile,
             itemNode = itemNode,
+            anchorLabels = anchorLabels,
             sampledAtMillis = sampledAtMillis,
             generation = generation,
         )
@@ -1254,6 +1347,17 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                     null
                 } else {
                     val (labels, sponsored) = collectDebugLabels(scan.itemNode)
+                    if (DetectorStructuralProbe.isLabelShapeEnabled(this)) {
+                        labels.take(EstimatedIdentityLabels.MAX_IDENTITY_LABELS)
+                            .forEachIndexed { slot, label ->
+                                LabelShapeProbeFormatter.slotRow(
+                                    appId, profile.versionName, slot,
+                                    LabelShapeClassifier.classify(label),
+                                )?.let { DetectorStructuralProbe.recordLabelShapeRows(listOf(it)) }
+                            }
+                        runCatching { recordLabelShapes(profile, scan.itemNode) }
+                    }
+                    val identityLabels = EstimatedIdentityLabels.select(scan.anchorLabels + labels)
                     when {
                         sponsored -> {
                             scanCategory = EstimatorProbeCategory.SPONSORED_ITEM
@@ -1263,7 +1367,11 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                             scanCategory = EstimatorProbeCategory.LABELS_EMPTY
                             null
                         }
-                        else -> debugHasher?.digest(labels).also { digest ->
+                        identityLabels.isEmpty() -> {
+                            scanCategory = EstimatorProbeCategory.IDENTITY_LABELS_ALL_VOLATILE
+                            null
+                        }
+                        else -> debugHasher?.digest(identityLabels).also { digest ->
                             scanCategory = if (digest == null) {
                                 EstimatorProbeCategory.HASH_MISSING
                             } else {
@@ -1456,6 +1564,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             versionName = profile.versionName,
             outcome = outcome,
         )
+        if (BuildConfig.DEBUG) scheduleProbeSummaryFlush()
     }
 
     private fun updateDebugFloatingCounter(profile: DebugTextProfile, recognizedFeed: Boolean) {
@@ -1671,6 +1780,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     ): DebugFeedSnapshot {
         val visibleMarkers = mutableSetOf<String>()
         var itemNode: AccessibilityNodeInfo? = null
+        var anchorLabels = emptyList<String>()
         val feedVisible: Boolean
         var commentsVisible = false
         try {
@@ -1694,7 +1804,8 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                 // comments state match, before the more expensive item-label scan.
                 onFeedRecognized()
                 if (includeItem) {
-                    itemNode = findUniqueVisibleNode(root, profile.packageName, profile.itemNodeId)
+                    itemNode = findDominantVisibleItemNode(root, profile)
+                    if (itemNode != null) anchorLabels = collectAnchorLabels(root, profile)
                 }
             }
         } finally {
@@ -1702,7 +1813,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         val transientGap = !feedVisible && !commentsVisible &&
             visibleMarkers.isNotEmpty()
-        return DebugFeedSnapshot(feedVisible, commentsVisible, transientGap, itemNode)
+        return DebugFeedSnapshot(feedVisible, commentsVisible, transientGap, itemNode, anchorLabels)
     }
 
     private fun hasVisibleNodeWithId(
@@ -1739,25 +1850,142 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         return foundAll
     }
 
-    private fun findUniqueVisibleNode(
+    /**
+     * Returns the visible item node that dominates the viewport. A small peeking neighbor no
+     * longer blocks identity; two comparable nodes still mean a transition is in progress.
+     */
+    private fun findDominantVisibleItemNode(
         root: AccessibilityNodeInfo,
-        packageName: String,
-        resourceName: String,
+        profile: DebugTextProfile,
     ): AccessibilityNodeInfo? {
-        var visibleNode: AccessibilityNodeInfo? = null
-        var visibleCount = 0
-        queryNodesByViewId(root, packageName, resourceName).forEach { node ->
-            if (!node.isVisibleToUser) {
-                node.recycle()
-            } else if (visibleCount++ == 0) {
-                visibleNode = node
-            } else {
-                node.recycle()
+        val visible = mutableListOf<AccessibilityNodeInfo>()
+        queryNodesByViewId(root, profile.packageName, profile.itemNodeId).forEach { node ->
+            if (node.isVisibleToUser) visible.add(node) else node.recycle()
+        }
+        recordEstimatorProbe(
+            profile,
+            when (visible.size) {
+                0 -> EstimatorProbeCategory.ITEM_NODES_VISIBLE_0
+                1 -> EstimatorProbeCategory.ITEM_NODES_VISIBLE_1
+                2 -> EstimatorProbeCategory.ITEM_NODES_VISIBLE_2
+                else -> EstimatorProbeCategory.ITEM_NODES_VISIBLE_3_PLUS
+            },
+        )
+        val bounds = Rect()
+        val areas = visible.map { node ->
+            node.getBoundsInScreen(bounds)
+            if (bounds.isEmpty) 0L else bounds.width().toLong() * bounds.height().toLong()
+        }
+        val selectedIndex = DominantItemNodeSelector.select(areas)
+        if (visible.size > 1) {
+            recordEstimatorProbe(
+                profile,
+                if (selectedIndex == null) EstimatorProbeCategory.ITEM_NODE_AMBIGUOUS
+                else EstimatorProbeCategory.ITEM_NODE_DOMINANT,
+            )
+        }
+        visible.forEachIndexed { index, node -> if (index != selectedIndex) node.recycle() }
+        return selectedIndex?.let(visible::get)
+    }
+
+    /**
+     * Reads transient text from each profile anchor (the dominant visible node per static ID).
+     * The labels stay in process memory until hashed and are never logged or stored.
+     */
+    private fun collectAnchorLabels(
+        root: AccessibilityNodeInfo,
+        profile: DebugTextProfile,
+    ): List<String> = profile.anchorViewIds.flatMap { anchorId ->
+        val visible = queryNodesByViewId(root, profile.packageName, anchorId)
+            .filter { node -> node.isVisibleToUser.also { if (!it) node.recycle() } }
+        val bounds = Rect()
+        val selected = DominantItemNodeSelector.select(
+            visible.map { node ->
+                node.getBoundsInScreen(bounds)
+                if (bounds.isEmpty) 0L else bounds.width().toLong() * bounds.height().toLong()
+            },
+        )
+        val labels = selected?.let(visible::get)?.let { node ->
+            listOfNotNull(node.text, node.contentDescription)
+                .map(CharSequence::toString)
+                .filter { it.isNotBlank() && it.length <= 160 }
+                .distinct()
+        }.orEmpty()
+        visible.forEach(AccessibilityNodeInfo::recycle)
+        labels
+    }
+
+    /**
+     * Debug-only label-shape walk over the visible root. Raw labels are classified and compared
+     * by in-memory HMAC on this worker; only static resource names and categories are recorded.
+     */
+    private fun recordLabelShapes(profile: DebugTextProfile, itemNode: AccessibilityNodeInfo) {
+        val root = rootInActiveWindow ?: return
+        val rows = mutableListOf<String>()
+        val ordinals = mutableMapOf<String, Int>()
+        val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Boolean>>()
+        queue.addLast(root to (root == itemNode))
+        var visited = 0
+        try {
+            if (root.packageName?.toString() != profile.packageName) return
+            while (queue.isNotEmpty() && visited < LABEL_SHAPE_MAX_NODES) {
+                val (node, insideItem) = queue.removeFirst()
+                try {
+                    visited++
+                    if (node.isVisibleToUser) {
+                        val resource = StructuralProbeFormatter.resourceNameFor(
+                            node.viewIdResourceName,
+                            profile.packageName,
+                        )
+                        val scope = if (insideItem) LabelScope.IN_ITEM else LabelScope.OUT_ITEM
+                        listOf(
+                            LabelSource.TEXT to node.text,
+                            LabelSource.DESC to node.contentDescription,
+                        ).forEach { (source, value) ->
+                            val label = value?.toString()?.takeIf {
+                                it.isNotBlank() && it.length <= 160
+                            } ?: return@forEach
+                            val slotBase = "${resource ?: "-"}|${scope.name}|${source.name}"
+                            val ordinal = ordinals.getOrDefault(slotBase, 0)
+                            ordinals[slotBase] = ordinal + 1
+                            val stability = labelStabilityTracker.observe(
+                                "$slotBase|$ordinal",
+                                label,
+                            )
+                            LabelShapeProbeFormatter.labelRow(
+                                profile.appId,
+                                profile.versionName,
+                                resource,
+                                scope,
+                                source,
+                                LabelShapeClassifier.classify(label),
+                                stability,
+                            )?.let(rows::add)
+                        }
+                    }
+                    for (index in 0 until node.childCount) {
+                        val child = node.getChild(index) ?: continue
+                        queue.addLast(child to (insideItem || child == itemNode))
+                    }
+                } finally {
+                    node.recycle()
+                }
+            }
+        } finally {
+            while (queue.isNotEmpty()) {
+                runCatching { queue.removeFirst().first.recycle() }
             }
         }
-        if (visibleCount == 1) return visibleNode
-        visibleNode?.recycle()
-        return null
+        DetectorStructuralProbe.recordLabelShapeRows(rows)
+    }
+
+    private fun scheduleProbeSummaryFlush() {
+        if (probeSummaryFlushScheduled) return
+        probeSummaryFlushScheduled = true
+        handler.postDelayed({
+            probeSummaryFlushScheduled = false
+            DetectorStructuralProbe.flushEstimatorSummary(this)
+        }, PROBE_SUMMARY_FLUSH_DELAY_MILLIS)
     }
 
     private fun queryNodesByViewId(
@@ -1781,7 +2009,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
                 label.startsWith("sponsored ·", ignoreCase = true) ||
                 label.startsWith("sponsored,", ignoreCase = true)
             ) sponsored = true
-            if (labels.size < 4) labels.add(label)
+            if (labels.size < MAX_RAW_ITEM_LABELS) labels.add(label)
         }
         if (itemRoot.isVisibleToUser) {
             inspect(itemRoot.text)
@@ -2105,6 +2333,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     }
 
     private fun updateSelectedAppIds(ids: Set<String>) {
+        val previousSleepState = sleepRoutineState
         val preferences = trackingPreferences()
         val supportedAppIds = SupportedAppsNative.all.map { it.appId }.toSet()
         val sanitizedAppIds = ids.intersect(supportedAppIds)
@@ -2113,8 +2342,12 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         val previousConsent = consentAcknowledged
         consentAcknowledged = preferences.getBoolean(CONSENT_ACKNOWLEDGED_KEY, false)
-        val updatedAppIds = TrackingConsentGate
-            .allowedApps(sanitizedAppIds, consentAcknowledged)
+        sleepRoutineState = sleepRoutineStore.load()
+        if (previousSleepState != sleepRoutineState) {
+            sleepRoutineOverlayUnavailable = false
+        }
+        val updatedAppIds = TrackingConsentGate.allowedApps(sanitizedAppIds, consentAcknowledged)
+        if (updatedAppIds.isNotEmpty()) ensureTrackingComponents()
         val selectionChanged = selectedAppsInitialized && updatedAppIds != selectedAppIds
         if (selectionChanged || previousConsent != consentAcknowledged) {
             stopObservedFeedTime()
@@ -2135,9 +2368,26 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         detector?.setSelectedApps(selectedAppIds)
         activeItems.keys.filter { it !in selectedAppIds }.toList().forEach(::clearActiveItem)
+        if (selectedAppIds.isNotEmpty()) {
+            scheduleDayVerificationCheckpoint()
+        } else {
+            handler.removeCallbacks(dayVerificationRunnable)
+        }
 
         val packageNames = DetectorProfiles.packageNamesForSelection(
             selectedAppIds = selectedAppIds,
+            installedVersion = ::installedVersion,
+            registry = verifiedDetectorRegistry,
+        )
+        val sleepState = sleepRoutineStore.load()
+        val sleepActivation = SleepRoutineActivationPolicy.resolve(
+            selectedCountAppIds = selectedAppIds,
+            trackingConsent = consentAcknowledged,
+            schedule = sleepState.schedule,
+            sleepDisclosureAccepted = sleepState.disclosureAccepted,
+        )
+        val sleepPackageNames = SleepRoutineFeedProfiles.packageNamesForSelection(
+            selectedAppIds = sleepActivation.monitoredAppIds - selectedAppIds,
             installedVersion = ::installedVersion,
             registry = verifiedDetectorRegistry,
         )
@@ -2156,25 +2406,36 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         } else {
             emptyList()
         }
-        DetectorStructuralProbe.recordConfig(
-            this,
-            SupportedAppsNative.all
-                .filter { it.appId in selectedAppIds }
-                .map { "${it.appId}\t${installedVersion(it.packageName) ?: "unavailable"}" },
-        )
+        if (consentAcknowledged && selectedAppIds.isNotEmpty()) {
+            DetectorStructuralProbe.recordConfig(
+                this,
+                SupportedAppsNative.all
+                    .filter { it.appId in selectedAppIds }
+                    .map { "${it.appId}\t${installedVersion(it.packageName) ?: "unavailable"}" },
+            )
+        }
 
         serviceInfo?.let { currentInfo ->
-            // Window exits must be visible to cancel dwell. Foreign events are
-            // inspected only for package name, before accessing source/root.
-            currentInfo.packageNames = when {
-                packageNames.isNotEmpty() || debugPackages.isNotEmpty() -> null
-                probePackages.isNotEmpty() -> null
-                else -> arrayOf(packageName)
-            }
+            val countMonitoringActive = selectedAppIds.isNotEmpty() ||
+                debugPackages.isNotEmpty() || probePackages.isNotEmpty()
+            // Counting needs foreign events to close validated feed intervals.
+            // Sleep-only use also receives window-state package metadata so it
+            // can remove the surface when leaving a target app; non-target
+            // events never trigger a root or source read.
+            currentInfo.packageNames = AccessibilityEventPackagePolicy.resolve(
+                countMonitoringActive = countMonitoringActive,
+                sleepPackageNames = sleepPackageNames,
+                ownPackageName = packageName,
+            )
             currentInfo.notificationTimeout = SERVICE_NOTIFICATION_TIMEOUT_MILLIS
             setServiceInfo(currentInfo)
         }
         ensureFloatingCounterTotalScope()
+        refreshSleepRoutineOverlay()
+        handler.removeCallbacks(detectorRegistryRefreshRunnable)
+        if (selectedAppIds.isNotEmpty()) {
+            handler.postDelayed(detectorRegistryRefreshRunnable, REGISTRY_REFRESH_INTERVAL_MILLIS)
+        }
     }
 
     private fun installedVersion(packageName: String): String? = try {
@@ -2210,14 +2471,214 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             detector?.clearCandidate(appId)
         }
         verifiedDetectorRegistry = registry
-        val store = countStore ?: return
-        detector = ReelDetector(DetectorProfiles.all(registry), store)
-        detector?.setSelectedApps(selectedAppIds)
+        countStore?.let { store ->
+            detector = ReelDetector(DetectorProfiles.all(registry), store)
+            detector?.setSelectedApps(selectedAppIds)
+        }
         updateSelectedAppIds(selectedAppIds)
     }
 
     private fun trackingPreferences(): SharedPreferences =
         getSharedPreferences(TRACKING_PREFERENCES, Context.MODE_PRIVATE)
+
+    /** Count storage is initialized only after tracking consent and a count target are active. */
+    private fun ensureTrackingComponents() {
+        if (countStore != null) return
+        val preferences = trackingPreferences()
+        val installSalt = preferences.getString(ITEM_IDENTITY_SALT_KEY, null)
+            ?: UUID.randomUUID().toString().also {
+                preferences.edit().putString(ITEM_IDENTITY_SALT_KEY, it).apply()
+            }
+        val backend = SharedPreferencesBackend(preferences)
+        val store = RoomCountStore(
+            ProgressRepositoryProvider.get(this),
+            installSalt = installSalt,
+        )
+        countStore = store
+        itemIdentityHasher = AppScopedIdentityHasher(backend)
+        detector = ReelDetector(DetectorProfiles.all(verifiedDetectorRegistry), store)
+        debugCounter = DebugEventEstimateCounter(store)
+        debugHasher = DebugTextKeyHasher()
+    }
+
+    private fun observeSleepRoutineFeed(eventType: Int, packageName: String?) {
+        val state = sleepRoutineState
+        val isWindowChange = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        if (!isWindowChange && eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
+        if (isWindowChange) {
+            sleepRoutineForegroundPackage = packageName
+            pendingSleepRoutineScanPackage = null
+            handler.removeCallbacks(sleepRoutineTrailingScanRunnable)
+        } else if (packageName == null || packageName != sleepRoutineForegroundPackage) {
+            return
+        }
+
+        val app = packageName?.let { targetPackage ->
+            SupportedAppsNative.all.firstOrNull { it.packageName == targetPackage }
+        }
+        if (
+            !state.disclosureAccepted || !state.schedule.enabled ||
+            packageName == null || app == null || app.appId !in state.schedule.targetAppIds
+        ) {
+            hideSleepRoutinePauseOverlay()
+            scheduleSleepRoutineBoundary(state.schedule)
+            return
+        }
+
+        val nowMillis = SystemClock.elapsedRealtime()
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            val elapsed = nowMillis - lastSleepRoutineRootScanAtMillis
+            if (elapsed < CONTENT_CHANGE_THROTTLE_MILLIS) {
+                pendingSleepRoutineScanPackage = packageName
+                if (!handler.hasCallbacks(sleepRoutineTrailingScanRunnable)) {
+                    handler.postDelayed(
+                        sleepRoutineTrailingScanRunnable,
+                        (CONTENT_CHANGE_THROTTLE_MILLIS - elapsed).coerceAtLeast(1L),
+                    )
+                }
+                return
+            }
+        }
+        lastSleepRoutineRootScanAtMillis = nowMillis
+
+        val versionName = installedVersion(packageName)
+        val profile = versionName?.let {
+            SleepRoutineFeedProfiles.resolve(packageName, it, verifiedDetectorRegistry)
+        }
+        if (profile == null) {
+            hideSleepRoutinePauseOverlay()
+            scheduleSleepRoutineBoundary(state.schedule)
+            return
+        }
+
+        val now = ZonedDateTime.now()
+        val decision = SleepRoutineScheduleEvaluator.evaluate(
+            schedule = state.schedule,
+            now = now,
+            appId = app.appId,
+            cancelledOccurrenceStartDates = state.cancelledOccurrenceStartDates,
+        )
+        if (decision !is SleepRoutineDecision.Active) {
+            hideSleepRoutinePauseOverlay()
+            scheduleSleepRoutineBoundary(state.schedule)
+            return
+        }
+
+        val root = rootInActiveWindow
+        if (root == null) {
+            sleepRoutineOverlayUnavailable = true
+            hideSleepRoutinePauseOverlay()
+            scheduleSleepRoutineBoundary(state.schedule)
+            return
+        }
+        if (root.packageName?.toString() != packageName) {
+            root.recycle()
+            sleepRoutineOverlayUnavailable = true
+            hideSleepRoutinePauseOverlay()
+            scheduleSleepRoutineBoundary(state.schedule)
+            return
+        }
+        val feedDecision = if (profile.estimated) {
+            estimatedSleepRoutineDecision(root, profile)
+        } else {
+            collectSleepRoutineResourceIds(root, packageName).decision(profile)
+        }
+        when (feedDecision) {
+            SleepRoutineFeedScanDecision.UNAVAILABLE -> {
+                sleepRoutineOverlayUnavailable = true
+                hideSleepRoutinePauseOverlay()
+            }
+            SleepRoutineFeedScanDecision.RECOGNIZED -> {
+                val attached = sleepRoutinePauseOverlay?.show(
+                    until = decision.until,
+                    occurrenceStartDate = decision.occurrenceStartDate,
+                    appId = app.appId,
+                ) == true
+                sleepRoutineOverlayUnavailable = !attached
+            }
+            SleepRoutineFeedScanDecision.NOT_RECOGNIZED -> {
+                sleepRoutineOverlayUnavailable = false
+                hideSleepRoutinePauseOverlay()
+            }
+        }
+        scheduleSleepRoutineBoundary(state.schedule)
+    }
+
+    /**
+     * Best-effort feed check for estimated profiles: the same targeted, visible, package-qualified
+     * resource-ID queries the estimated counter uses. Reads no text; recycles the root.
+     */
+    private fun estimatedSleepRoutineDecision(
+        root: AccessibilityNodeInfo,
+        profile: SleepRoutineFeedProfile,
+    ): SleepRoutineFeedScanDecision = try {
+        val prefix = "${profile.packageName}:id/"
+        fun visible(fullId: String) = fullId.startsWith(prefix) &&
+            hasVisibleNodeWithId(root, profile.packageName, fullId.removePrefix(prefix))
+        val recognized = profile.requiredFeedMarkerViewIds.isNotEmpty() &&
+            profile.requiredFeedMarkerViewIds.all(::visible) &&
+            profile.excludedFeedMarkerViewIds.none(::visible)
+        if (recognized) SleepRoutineFeedScanDecision.RECOGNIZED
+        else SleepRoutineFeedScanDecision.NOT_RECOGNIZED
+    } finally {
+        root.recycle()
+    }
+
+    private fun collectSleepRoutineResourceIds(
+        root: AccessibilityNodeInfo,
+        expectedPackage: String,
+    ): SleepRoutineResourceScanResult = SleepRoutineResourceScanner.scan(
+        root = root,
+        expectedPackage = expectedPackage,
+        maxNodes = MAX_NODES_TO_INSPECT,
+        maxChildFetches = MAX_NODES_TO_INSPECT,
+        packageName = { it.packageName?.toString() },
+        visible = { it.isVisibleToUser },
+        resourceId = { it.viewIdResourceName },
+        childCount = AccessibilityNodeInfo::getChildCount,
+        childAt = { node, index -> node.getChild(index) },
+        recycle = AccessibilityNodeInfo::recycle,
+    )
+
+    private fun scheduleSleepRoutineBoundary(schedule: SleepRoutineSchedule) {
+        val now = ZonedDateTime.now()
+        val boundary = SleepRoutineScheduleEvaluator.nextBoundary(schedule, now)
+        val boundaryMillis = boundary?.toInstant()?.toEpochMilli()
+        if (sleepRoutineBoundaryAtMillis == boundaryMillis) return
+        handler.removeCallbacks(sleepRoutineBoundaryRunnable)
+        sleepRoutineBoundaryAtMillis = boundaryMillis
+        if (boundaryMillis != null) {
+            val delay = (boundaryMillis - System.currentTimeMillis()).coerceAtLeast(1L)
+            handler.postDelayed(sleepRoutineBoundaryRunnable, delay)
+        }
+    }
+
+    private fun invalidateSleepRoutineBoundary() {
+        handler.removeCallbacks(sleepRoutineBoundaryRunnable)
+        sleepRoutineBoundaryAtMillis = null
+    }
+
+    private fun refreshSleepRoutineOverlay() {
+        sleepRoutineState = sleepRoutineStore.load()
+        scheduleSleepRoutineBoundary(sleepRoutineState.schedule)
+        val root = rootInActiveWindow
+        val packageName = root?.packageName?.toString()
+        root?.recycle()
+        sleepRoutineForegroundPackage = packageName?.takeUnless { it == this.packageName }
+        val currentPackage = sleepRoutineForegroundPackage
+        if (currentPackage == null) {
+            hideSleepRoutinePauseOverlay()
+            return
+        }
+        observeSleepRoutineFeed(
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            packageName = currentPackage,
+        )
+    }
+
+    private fun hideSleepRoutinePauseOverlay() {
+        sleepRoutinePauseOverlay?.hide()
+    }
 
     companion object {
         const val TRACKING_PREFERENCES = "rooko_tracking"
@@ -2239,6 +2700,9 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         private const val DAY_VERIFICATION_CHECK_INTERVAL_MILLIS = 5 * 60 * 1_000L
         private val PROCESS_INSTANCE_ID = UUID.randomUUID().toString()
         private val FLOATING_COUNTER_TOTAL_EXECUTOR = Executors.newSingleThreadExecutor()
+        private const val MAX_RAW_ITEM_LABELS = 12
+        private const val LABEL_SHAPE_MAX_NODES = 400
+        private const val PROBE_SUMMARY_FLUSH_DELAY_MILLIS = 2_500L
         private val DEBUG_ITEM_SCAN_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "rooko-visible-item-scan").apply { isDaemon = true }
         }
@@ -2250,6 +2714,21 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             instance?.updateSelectedAppIds(selectedAppIds)
         }
 
+        fun updateSleepRoutineState(context: Context) {
+            val selectedAppIds = context.getSharedPreferences(
+                TRACKING_PREFERENCES,
+                Context.MODE_PRIVATE,
+            ).getStringSet(SELECTED_APP_IDS_KEY, emptySet()).orEmpty()
+            instance?.handler?.post {
+                instance?.updateSelectedAppIds(selectedAppIds)
+            }
+        }
+
+        fun isOperational(): Boolean = instance?.serviceHealth?.isOperational == true
+
+        fun isSleepRoutineOverlayUnavailable(): Boolean =
+            instance?.sleepRoutineOverlayUnavailable == true
+
         internal fun updateRunningDetectorRegistry(registry: VerifiedDetectorRegistry?) {
             instance?.handler?.post {
                 instance?.replaceDetectorRegistry(registry)
@@ -2258,6 +2737,8 @@ class SelectedAppAccessibilityService : AccessibilityService() {
 
         fun onHostActivityResumed() {
             instance?.let { service ->
+                service.hideSleepRoutinePauseOverlay()
+                service.sleepRoutineForegroundPackage = null
                 service.stopObservedFeedTime()
                 HostActivityResumePolicy.consumeRecognizedFeedExits(
                     service.recognizedFeedAppIds,

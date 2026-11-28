@@ -113,6 +113,7 @@ void main() {
   ) async {
     String? openedHandle;
     Uri? browserUri;
+    var successfulLaunches = 0;
     SharedPreferences.setMockInitialValues({
       CreatorShelfRepository.storageKey: ['creator'],
     });
@@ -126,6 +127,7 @@ void main() {
         browserUri = uri;
         return true;
       },
+      onSuccessfulLaunch: () => successfulLaunches++,
     );
     await tester.tap(find.byKey(const ValueKey('creator-open-creator')));
     await tester.pumpAndSettle();
@@ -135,6 +137,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('creator-open-browser')));
     await tester.pumpAndSettle();
     expect(browserUri, Uri.parse('https://www.instagram.com/creator/'));
+    expect(successfulLaunches, 1);
   });
 
   testWidgets('shows the link and copy option when no browser can open it', (
@@ -166,6 +169,7 @@ Future<void> _pumpShelf(
   WidgetTester tester, {
   Future<bool> Function(String handle)? openInstagramProfile,
   Future<bool> Function(Uri uri)? openInBrowser,
+  VoidCallback? onSuccessfulLaunch,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -173,6 +177,7 @@ Future<void> _pumpShelf(
       home: CreatorShelfScreen(
         openInstagramProfile: openInstagramProfile ?? (_) async => true,
         openInBrowser: openInBrowser,
+        onSuccessfulLaunch: onSuccessfulLaunch,
       ),
     ),
   );

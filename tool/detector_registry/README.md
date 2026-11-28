@@ -2,7 +2,7 @@
 
 The Android app reads each supported target app's installed `versionName` locally, then may fetch one signed registry containing exact package/version records. Requests contain only a static GET for the full file; they do not contain the device ID, selected apps, installed versions, or viewing data. The host can see the request IP address and ordinary network metadata.
 
-`catalogued` means a version has a source record. It does not enable counting. `supported` requires a `profileId` whose signed remote profile passes the strict v2 schema and a passing per-version FR-010–021 detector evidence package. Profiles contain bounded exact Android resource IDs and enum values that select built-in Kotlin strategies. They cannot carry code, text rules, arbitrary selectors, thresholds, or algorithms. `disabled` revokes that exact mapping. Unknown, catalogued, expired, invalid, disabled, unconfigured, and package-mismatched mappings fail closed.
+`catalogued` means a version has a source record. It does not enable counting. `supported` requires a `profileId` whose signed remote count profile passes the v2/v3 schema and a passing per-version FR-010–021 detector evidence package. Schema v3 adds `sleepRoutineProfiles`, a separate exact-package/exact-version collection for feed presence. A Sleep Routine profile does not enable counting; it requires at least 200 feed cases, 100 non-feed cases, three device families, 98% precision, 90% recall, and zero false pauses. Profiles contain bounded exact Android resource IDs and enum values that select built-in Kotlin strategies. They cannot carry code, text rules, arbitrary selectors, thresholds, or algorithms. `disabled` revokes that exact mapping. Unknown, catalogued, expired, invalid, disabled, unconfigured, and package-mismatched mappings fail closed.
 
 ## Current deployment (2026-11-12)
 
@@ -12,9 +12,9 @@ The Android client and publisher now accept schema v2 profiles. Sequence 1 remai
 
 ## Curated inputs
 
-- `registry-catalog.json` contains source-backed package/version entries and the shared `profiles` array. Update the source ledger in `version-sources.md` with the observation date and evidence before changing it. The profiles array is currently empty because no production profile has passed validation.
+- `registry-catalog.json` contains source-backed package/version entries and the shared count `profiles` array. Schema v3 catalogs must include `sleepRoutineProfiles`, which may be empty; each profile requires an exact catalogued or supported package/version. Sleep Routine resource names are limited to 80 characters to match the Android scanner. Update the source ledger in `version-sources.md` with the observation date and evidence before changing it. Both profile collections are currently empty because no production profile has passed validation.
 - `bundled-profiles.json` is retained only for v1 compatibility tests; new v2 profiles are data in `registry-catalog.json` and do not need to be compiled into the APK.
-- `registry.schema.json` documents the signed v1/v2 payload shapes. The publisher also enforces the stricter runtime rules and checks the exact bytes it signs.
+- `registry.schema.json` documents the signed v1/v2/v3 payload shapes. The publisher also enforces the stricter runtime rules and checks the exact bytes it signs.
 - `test-fixtures/` contains a throwaway P-256 public key and signed envelope. The same bytes live under Android test resources; the Node test checks that copies match. They are not production key material.
 
 The initial curated catalog is a partial snapshot of publicly indexed releases, not a complete version history. Public archives can miss staged rollouts, package variants, regions, beta releases, and older releases. A missing version remains unknown and unsupported.
@@ -49,7 +49,7 @@ node tool/detector_registry/publish_registry.mjs `
 
 The first publication uses sequence `1` and previous sequence `0`; later publications must use a strictly higher sequence recorded in the runbook. The default validity is 30 days; `--validity-days` can shorten it to 1–30 days. The publisher sets issue and expiry timestamps, validates the generated payload, signs its exact UTF-8 bytes, verifies the envelope against the derived public key, and reports the payload SHA-256. It does not create or print private key material.
 
-Use `node --test tool/detector_registry/registry.test.mjs` before reviewing a catalog or publication. Do not publish a `supported` entry unless the exact package/version has passed the detector gate and references a valid v2 profile. Compatible app versions may reference the same profile ID only when each exact version independently passes the gate. A new app UI behavior that needs a strategy absent from Kotlin still requires an APK update.
+Use `node --test tool/detector_registry/registry.test.mjs` before reviewing a catalog or publication. Do not publish a `supported` count entry unless the exact package/version has passed the detector gate and references a valid v2/v3 count profile. Compatible app versions may reference the same profile ID only when each exact version independently passes the gate. Add Sleep Routine support only through a schema v3 `sleepRoutineProfiles` record bound to a non-disabled exact package/version and backed by the independent feed-recognition gate; candidate estimate markers are not validation evidence. A new app UI behavior that needs a strategy absent from Kotlin still requires an APK update.
 
 ## Hosting and builds
 

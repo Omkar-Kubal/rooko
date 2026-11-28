@@ -24,6 +24,7 @@ const allowedPayloadKeysV1 = new Set([
   'entries',
 ]);
 const allowedPayloadKeysV2 = new Set([...allowedPayloadKeysV1, 'profiles']);
+const allowedPayloadKeysV3 = new Set([...allowedPayloadKeysV2, 'sleepRoutineProfiles']);
 const allowedEntryKeys = new Set([
   'packageName',
   'versionName',
@@ -49,6 +50,23 @@ const allowedProfileKeys = new Set([
   'transitionViewIds',
   'identityStrategy',
   'identityNodeViewId',
+]);
+const allowedSleepRoutineProfileKeys = new Set([
+  'profileId',
+  'packageName',
+  'versionName',
+  'requiredFeedMarkerViewIds',
+  'excludedFeedMarkerViewIds',
+  'validation',
+]);
+const allowedSleepRoutineValidationKeys = new Set([
+  'reportId',
+  'feedCases',
+  'nonFeedCases',
+  'deviceFamilies',
+  'precisionPercent',
+  'recallPercent',
+  'falsePauses',
 ]);
 const allowedIdentityStrategies = new Set([
   'stable_opaque_accessibility_token',
@@ -216,10 +234,13 @@ export function buildRegistryPayload(catalogBytes, {
     fail(`Catalog is not valid JSON: ${error.message}`);
   }
   if (!isRecord(catalog)) fail('Catalog root must be an object');
-  hasOnlyKeys(catalog, new Set(['schemaVersion', 'entries', 'profiles']), 'Catalog');
-  if (![1, 2].includes(catalog.schemaVersion) || !Array.isArray(catalog.entries) ||
-    (catalog.schemaVersion === 2 && !Array.isArray(catalog.profiles))) {
-    fail('Catalog must contain schemaVersion 1 or 2 and the corresponding arrays');
+  hasOnlyKeys(catalog, new Set([
+    'schemaVersion', 'entries', 'profiles', 'sleepRoutineProfiles',
+  ]), 'Catalog');
+  if (![1, 2, 3].includes(catalog.schemaVersion) || !Array.isArray(catalog.entries) ||
+    (catalog.schemaVersion >= 2 && !Array.isArray(catalog.profiles)) ||
+    (catalog.schemaVersion === 3 && !Array.isArray(catalog.sleepRoutineProfiles))) {
+    fail('Catalog must contain schemaVersion 1, 2, or 3 and the corresponding arrays');
   }
   if (!Number.isSafeInteger(sequence) || sequence <= previousSequence || sequence <= 0) {
     fail(`sequence must be positive and greater than ${previousSequence}`);
@@ -243,7 +264,7 @@ export function buildRegistryPayload(catalogBytes, {
       fail(`entries[${index}].validation is only allowed for supported versions`);
     }
     const { validation: _validation, ...publicEntry } = entry;
-    return catalog.schemaVersion === 2 && validation
+    return catalog.schemaVersion >= 2 && validation
       ? { ...publicEntry, validation }
       : publicEntry;
   });
@@ -253,7 +274,8 @@ export function buildRegistryPayload(catalogBytes, {
     issuedAtEpochSeconds,
     expiresAtEpochSeconds: issuedAtEpochSeconds + validityDays * 24 * 60 * 60,
     entries: catalogEntries,
-    ...(catalog.schemaVersion === 2 ? { profiles: catalog.profiles } : {}),
+    ...(catalog.schemaVersion >= 2 ? { profiles: catalog.profiles } : {}),
+    ...(catalog.schemaVersion === 3 ? { sleepRoutineProfiles: catalog.sleepRoutineProfiles } : {}),
   }));
   validateRegistryPayload(payloadBytes, {
     previousSequence,
@@ -298,8 +320,10 @@ export function validateRegistryPayload(payloadBytes, {
   }
   if (!isRecord(payload)) fail('Payload root must be an object');
   const schemaVersion = requireInteger(payload, 'schemaVersion', 'Payload');
-  if (schemaVersion !== 1 && schemaVersion !== 2) fail('schemaVersion must equal 1 or 2');
-  const allowedPayloadKeys = schemaVersion === 1 ? allowedPayloadKeysV1 : allowedPayloadKeysV2;
+  if (![1, 2, 3].includes(schemaVersion)) fail('schemaVersion must equal 1, 2, or 3');
+  const allowedPayloadKeys = schemaVersion === 1
+    ? allowedPayloadKeysV1
+    : schemaVersion === 2 ? allowedPayloadKeysV2 : allowedPayloadKeysV3;
   hasOnlyKeys(payload, allowedPayloadKeys, 'Payload');
   for (const required of allowedPayloadKeys) {
     if (!Object.hasOwn(payload, required)) fail(`Payload is missing required field: ${required}`);
@@ -319,10 +343,14 @@ export function validateRegistryPayload(payloadBytes, {
   }
 
   const bundledProfileIds = normalizeBundledProfiles(bundledProfiles);
-  const remoteProfiles = schemaVersion === 2
+  const remoteProfiles = schemaVersion >= 2
     ? normalizeRemoteProfiles(payload.profiles)
     : new Map();
+  const sleepRoutineProfiles = schemaVersion === 3
+    ? normalizeSleepRoutineProfiles(payload.sleepRoutineProfiles)
+    : [];
   const seenVersions = new Set();
+  const entryStatuses = new Map();
   for (const [index, entry] of payload.entries.entries()) {
     const location = `entries[${index}]`;
     if (!isRecord(entry)) fail(`${location} must be an object`);
@@ -342,6 +370,7 @@ export function validateRegistryPayload(payloadBytes, {
     const exactVersion = `${entry.packageName}\0${entry.versionName}`;
     if (seenVersions.has(exactVersion)) fail(`${location} duplicates a package/version entry`);
     seenVersions.add(exactVersion);
+    entryStatuses.set(exactVersion, entry.status);
 
     if (typeof entry.sourceUrl !== 'string' || entry.sourceUrl.length > 512) {
       fail(`${location}.sourceUrl is invalid`);
@@ -365,10 +394,10 @@ export function validateRegistryPayload(payloadBytes, {
       fail(`${location}: catalogued entries cannot name a profile`);
     }
     const hasValidation = Object.hasOwn(entry, 'validation');
-    if (schemaVersion === 2 && entry.status === 'supported') {
+    if (schemaVersion >= 2 && entry.status === 'supported') {
       validateVersionEvidence(entry.validation, `${location}.validation`);
     } else if (hasValidation) {
-      fail(`${location}.validation is only allowed for supported schema v2 entries`);
+      fail(`${location}.validation is only allowed for supported schema v2 or v3 entries`);
     }
     if (entry.status === 'supported') {
       if (!hasProfileId) fail(`${location}: supported entries require a profile ID`);
@@ -383,14 +412,96 @@ export function validateRegistryPayload(payloadBytes, {
         }
       }
     }
-    if (schemaVersion === 2 && hasProfileId) {
+    if (schemaVersion >= 2 && hasProfileId) {
       const profile = remoteProfiles.get(entry.profileId);
       if (!profile || profile.packageName !== entry.packageName) {
         fail(`${location}: profile ID is missing or belongs to another package`);
       }
     }
   }
+  for (const profile of sleepRoutineProfiles) {
+    const exactVersion = `${profile.packageName}\0${profile.versionName}`;
+    if (!entryStatuses.has(exactVersion) || entryStatuses.get(exactVersion) === 'disabled') {
+      fail(`Sleep Routine profile ${profile.profileId} has no non-disabled exact package/version entry`);
+    }
+  }
   return payload;
+}
+
+function normalizeSleepRoutineProfiles(profiles) {
+  if (!Array.isArray(profiles) || profiles.length > 500) {
+    fail('sleepRoutineProfiles must be an array of at most 500 definitions');
+  }
+  const seenIds = new Set();
+  const seenVersions = new Set();
+  for (const [index, profile] of profiles.entries()) {
+    const location = `sleepRoutineProfiles[${index}]`;
+    if (!isRecord(profile)) fail(`${location} must be an object`);
+    hasOnlyKeys(profile, allowedSleepRoutineProfileKeys, location);
+    for (const field of allowedSleepRoutineProfileKeys) {
+      if (!Object.hasOwn(profile, field)) fail(`${location} is missing ${field}`);
+    }
+    if (typeof profile.profileId !== 'string' || !profilePattern.test(profile.profileId)) {
+      fail(`${location}.profileId is invalid`);
+    }
+    if (seenIds.has(profile.profileId)) fail(`${location}.profileId is duplicated`);
+    seenIds.add(profile.profileId);
+    if (typeof profile.packageName !== 'string' || !allowedPackages.has(profile.packageName)) {
+      fail(`${location}.packageName is not allowlisted`);
+    }
+    if (typeof profile.versionName !== 'string' || !versionPattern.test(profile.versionName)) {
+      fail(`${location}.versionName is invalid`);
+    }
+    const exactVersion = `${profile.packageName}\0${profile.versionName}`;
+    if (seenVersions.has(exactVersion)) fail(`${location} duplicates an exact package/version profile`);
+    seenVersions.add(exactVersion);
+
+    const idPattern = new RegExp(`^${escapeRegExp(profile.packageName)}:id/[a-z_][a-z0-9_]{0,79}$`);
+    for (const [field, minimum] of [
+      ['requiredFeedMarkerViewIds', 1],
+      ['excludedFeedMarkerViewIds', 0],
+    ]) {
+      const ids = profile[field];
+      if (!Array.isArray(ids) || ids.length < minimum || ids.length > 8 ||
+        ids.some((id) => typeof id !== 'string' || !idPattern.test(id)) ||
+        new Set(ids).size !== ids.length) {
+        fail(`${location}.${field} must contain ${minimum === 0 ? '0–8' : '1–8'} unique exact resource IDs for its package`);
+      }
+    }
+    if (profile.requiredFeedMarkerViewIds.some((id) => profile.excludedFeedMarkerViewIds.includes(id))) {
+      fail(`${location} required and excluded resource IDs must not overlap`);
+    }
+    validateSleepRoutineFeedEvidence(profile.validation, `${location}.validation`);
+  }
+  return profiles;
+}
+
+function validateSleepRoutineFeedEvidence(validation, location) {
+  if (!isRecord(validation)) fail(`${location} is required and must be an object`);
+  hasOnlyKeys(validation, allowedSleepRoutineValidationKeys, location);
+  for (const field of allowedSleepRoutineValidationKeys) {
+    if (!Object.hasOwn(validation, field)) fail(`${location} is missing ${field}`);
+  }
+  if (typeof validation.reportId !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(validation.reportId)) {
+    fail(`${location}.reportId is invalid`);
+  }
+  for (const field of ['feedCases', 'nonFeedCases', 'deviceFamilies', 'falsePauses']) {
+    if (!Number.isSafeInteger(validation[field]) || validation[field] < 0) {
+      fail(`${location}.${field} must be a non-negative integer`);
+    }
+  }
+  if (validation.feedCases < 200 || validation.nonFeedCases < 100 ||
+    validation.deviceFamilies < 3 || validation.falsePauses !== 0) {
+    fail(`${location} does not pass the Sleep Routine feed-recognition validation gate`);
+  }
+  for (const [field, minimum] of [['precisionPercent', 98], ['recallPercent', 90]]) {
+    const value = validation[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > 100) {
+      fail(`${location}.${field} must be between ${minimum} and 100`);
+    }
+  }
+  return validation;
 }
 
 function validateVersionEvidence(validation, location) {

@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 
 import '../models/creator_profile.dart';
+import '../models/instagram_hashtag.dart';
 import '../models/progress.dart';
 import '../models/supported_app.dart';
+import '../models/youtube_destination.dart';
 
 enum TrackingConfidence { confirmed, estimated }
 
@@ -194,6 +196,14 @@ abstract interface class TrackingPlatform {
 
   Future<bool> openInstagramProfile(String handle);
 
+  Future<bool> openInstagramHashtag(String tag);
+
+  Future<bool> openYoutubeDestination(String url);
+
+  Future<bool> openYoutubeSearch(String query);
+
+  Future<bool> openExternalBrowser(Uri uri);
+
   Future<bool> openSupportedAppSettings(String appId);
 
   Future<bool> openSupportEmail(SupportEmailKind kind);
@@ -283,6 +293,74 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
           <String, Object?>{'handle': normalizedHandle},
         ) ??
         false;
+  }
+
+  @override
+  Future<bool> openInstagramHashtag(String tag) async {
+    final normalizedTag = InstagramHashtag.normalize(tag);
+    if (normalizedTag == null) return false;
+    return await channel.invokeMethod<bool>(
+          'openInstagramHashtag',
+          <String, Object?>{'tag': normalizedTag},
+        ) ??
+        false;
+  }
+
+  @override
+  Future<bool> openYoutubeDestination(String url) async {
+    final destination = _parseYoutubeDestination(url);
+    if (destination == null) return false;
+    try {
+      return await channel.invokeMethod<bool>(
+            'openYoutubeDestination',
+            <String, Object?>{'url': destination.url},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> openYoutubeSearch(String query) async {
+    late final String normalized;
+    try {
+      normalized = YoutubeDestination.searchUriFor(query)
+          .queryParameters['search_query']!;
+    } on FormatException {
+      return false;
+    }
+    try {
+      return await channel.invokeMethod<bool>(
+            'openYoutubeSearch',
+            <String, Object?>{'query': normalized},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> openExternalBrowser(Uri uri) async {
+    if (!_isSupportedBrowserUri(uri)) return false;
+    try {
+      return await channel.invokeMethod<bool>(
+            'openExternalBrowser',
+            <String, Object?>{'url': uri.toString()},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  YoutubeDestination? _parseYoutubeDestination(String url) {
+    try {
+      return YoutubeDestination.parse(url);
+    } on FormatException {
+      return null;
+    }
   }
 
   @override
@@ -384,6 +462,18 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
     return ProgressCorrection.fromMap(row);
   }
 }
+
+bool _isSupportedBrowserUri(Uri uri) =>
+    uri.scheme.toLowerCase() == 'https' &&
+    uri.userInfo.isEmpty &&
+    uri.port == 443 &&
+    !uri.hasFragment &&
+    const {
+      'instagram.com',
+      'www.instagram.com',
+      'youtube.com',
+      'www.youtube.com',
+    }.contains(uri.host.toLowerCase());
 
 int _intValue(Object? value) => value is num ? value.toInt() : 0;
 

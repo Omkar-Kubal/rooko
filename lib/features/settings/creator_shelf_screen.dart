@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/models/creator_profile.dart';
 import 'creator_shelf_repository.dart';
+import 'focus_tool_sheet_header.dart';
 
 typedef InstagramProfileOpener = Future<bool> Function(String handle);
 typedef CreatorProfileBrowserOpener = Future<bool> Function(Uri uri);
@@ -17,11 +17,15 @@ class CreatorShelfScreen extends StatefulWidget {
     required this.openInstagramProfile,
     this.openInBrowser,
     this.repository,
+    this.onSuccessfulLaunch,
+    this.inBottomSheet = false,
   });
 
   final InstagramProfileOpener openInstagramProfile;
   final CreatorProfileBrowserOpener? openInBrowser;
   final CreatorShelfRepository? repository;
+  final VoidCallback? onSuccessfulLaunch;
+  final bool inBottomSheet;
 
   @override
   State<CreatorShelfScreen> createState() => _CreatorShelfScreenState();
@@ -111,7 +115,12 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
     } catch (_) {
       opened = false;
     }
-    if (!opened && mounted) await _showProfileFallback(handle);
+    if (!mounted) return;
+    if (opened) {
+      widget.onSuccessfulLaunch?.call();
+    } else {
+      await _showProfileFallback(handle);
+    }
   }
 
   Future<void> _showProfileFallback(String handle) async {
@@ -159,10 +168,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                     var opened = false;
                     try {
                       opened = widget.openInBrowser == null
-                          ? await launchUrl(
-                              profileUri,
-                              mode: LaunchMode.inAppBrowserView,
-                            )
+                          ? false
                           : await widget.openInBrowser!(profileUri);
                     } catch (_) {
                       opened = false;
@@ -170,6 +176,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                     if (!sheetContext.mounted) return;
                     if (opened) {
                       Navigator.pop(sheetContext);
+                      widget.onSuccessfulLaunch?.call();
                     } else {
                       setSheetState(() => browserUnavailable = true);
                     }
@@ -211,6 +218,126 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = _loading
+        ? const Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Loading saved creators',
+            ),
+          )
+        : _loadFailed
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.x6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Saved creators are unavailable right now.',
+                    style: AppTypography.body,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.x3),
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _loadHandles();
+                    },
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x4,
+              AppSpacing.x3,
+              AppSpacing.x4,
+              AppSpacing.x8,
+            ),
+            children: [
+              Text(
+                'Save Instagram profiles you want to revisit.',
+                style: AppTypography.body,
+              ),
+              const SizedBox(height: AppSpacing.x2),
+              Text(
+                'Your list stays on this device. Instagram controls what appears after a profile opens.',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x3),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  key: const ValueKey('creator-add-button'),
+                  onPressed: () => _openEditor(),
+                  icon: const AppIcon(icon: AppIcons.add),
+                  label: const Text('Add creator'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x3),
+              if (_handles.isEmpty)
+                Card(
+                  color: colors.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.x6),
+                    child: Column(
+                      children: [
+                        const AppIcon(
+                          icon: AppIcons.creatorGroup,
+                          size: AppIconSizes.large,
+                        ),
+                        const SizedBox(height: AppSpacing.x3),
+                        Text(
+                          'No creators saved yet.',
+                          key: const ValueKey('creator-empty-state'),
+                          style: AppTypography.cardTitle,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  color: colors.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < _handles.length; index++)
+                        Column(
+                          children: [
+                            if (index > 0) const Divider(height: 1, indent: 72),
+                            _creatorTile(_handles[index]),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+
+    if (widget.inBottomSheet) {
+      return Material(
+        color: colors.surface,
+        child: SafeArea(
+          child: Column(
+            children: [
+              const FocusToolSheetHeader(title: 'Creator shelf'),
+              Expanded(child: content),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -224,114 +351,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
         ),
         title: Text('Creator shelf', style: AppTypography.pageTitle),
       ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Loading saved creators',
-                ),
-              )
-            : _loadFailed
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.x6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Saved creators are unavailable right now.',
-                        style: AppTypography.body,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppSpacing.x3),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() => _loading = true);
-                          _loadHandles();
-                        },
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.x4,
-                  AppSpacing.x3,
-                  AppSpacing.x4,
-                  AppSpacing.x8,
-                ),
-                children: [
-                  Text(
-                    'Save Instagram profiles you want to revisit.',
-                    style: AppTypography.body,
-                  ),
-                  const SizedBox(height: AppSpacing.x2),
-                  Text(
-                    'Your list stays on this device. Instagram controls what appears after a profile opens.',
-                    style: AppTypography.supporting.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.x3),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      key: const ValueKey('creator-add-button'),
-                      onPressed: () => _openEditor(),
-                      icon: const AppIcon(icon: AppIcons.add),
-                      label: const Text('Add creator'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.x3),
-                  if (_handles.isEmpty)
-                    Card(
-                      color: colors.surfaceContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.x6),
-                        child: Column(
-                          children: [
-                            const AppIcon(
-                              icon: AppIcons.creatorGroup,
-                              size: AppIconSizes.large,
-                            ),
-                            const SizedBox(height: AppSpacing.x3),
-                            Text(
-                              'No creators saved yet.',
-                              key: const ValueKey('creator-empty-state'),
-                              style: AppTypography.cardTitle,
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Card(
-                      color: colors.surfaceContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                      ),
-                      child: Column(
-                        children: [
-                          for (var index = 0; index < _handles.length; index++)
-                            Column(
-                              children: [
-                                if (index > 0)
-                                  const Divider(height: 1, indent: 72),
-                                _creatorTile(_handles[index]),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-      ),
+      body: SafeArea(child: content),
     );
   }
 
