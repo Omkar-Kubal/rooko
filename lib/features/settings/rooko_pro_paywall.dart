@@ -87,14 +87,19 @@ ButtonStyle _primaryButtonStyle(BuildContext context) => FilledButton.styleFrom(
   textStyle: AppTypography.cardTitle,
 );
 
-/// Opens the Rooko Pro paywall as a full-screen page.
-Future<void> showRookoProPaywall(BuildContext context, {ProController? pro}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
+/// Opens the Rooko Pro paywall as a full-screen page. Completes with true only
+/// when Pro unlocked and the user chose Open Focus tools.
+Future<bool> showRookoProPaywall(
+  BuildContext context, {
+  ProController? pro,
+}) async =>
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         fullscreenDialog: true,
         builder: (_) => RookoProPaywallScreen(pro: pro ?? ProController.shared),
       ),
-    );
+    ) ??
+    false;
 
 /// Gold "ROOKO PRO" label with a crown.
 class ProLabelChip extends StatelessWidget {
@@ -389,10 +394,8 @@ class _RookoProPaywallScreenState extends State<RookoProPaywallScreen> {
   void _onProChanged() {
     if (!mounted) return;
     if (_pro.active && !_showedUnlocked) {
-      _showedUnlocked = true;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const RookoProUnlockedScreen()),
-      );
+      // Swap in place so the route's result can report the unlock to its caller.
+      setState(() => _showedUnlocked = true);
       return;
     }
     setState(() {});
@@ -447,6 +450,11 @@ class _RookoProPaywallScreenState extends State<RookoProPaywallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_showedUnlocked) {
+      return RookoProUnlockedScreen(
+        onOpenFocusTools: () => Navigator.of(context).pop(true),
+      );
+    }
     final colors = Theme.of(context).colorScheme;
     final plans = _pro.plans;
     final selected = _selectedPlan(plans);
@@ -854,7 +862,10 @@ class _PlanCard extends StatelessWidget {
 }
 
 class RookoProUnlockedScreen extends StatelessWidget {
-  const RookoProUnlockedScreen({super.key});
+  const RookoProUnlockedScreen({super.key, this.onOpenFocusTools});
+
+  /// Called by Open Focus tools; defaults to closing this page.
+  final VoidCallback? onOpenFocusTools;
 
   @override
   Widget build(BuildContext context) {
@@ -941,7 +952,8 @@ class RookoProUnlockedScreen extends StatelessWidget {
               FilledButton(
                 key: const ValueKey('pro-unlocked-open'),
                 style: _primaryButtonStyle(context),
-                onPressed: () => Navigator.maybePop(context),
+                onPressed:
+                    onOpenFocusTools ?? () => Navigator.maybePop(context),
                 child: const Text('Open Focus tools'),
               ),
               const SizedBox(height: AppSpacing.x2),

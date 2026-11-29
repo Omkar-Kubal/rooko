@@ -1,5 +1,20 @@
 # Rooko project progress
 
+## Rooko Pro launch prices (2026-11-29)
+
+- User approved: India ₹49 monthly, ₹299 yearly, ₹599 lifetime. Outside India $2.99, $14.99, $34.99 (USD base). 7-day free trial on yearly only. Recorded in PRD §6/§8, SRS release decisions, `context.md`, and the [pricing note](docs/strategy/2026-11-29-rooko-pro-pricing.md), which has competitor evidence (including brainrot-style apps such as BrainPal at ₹99/mo or ₹999/yr) and sources.
+- First-release offer plan recorded in the pricing note: approved prices, a 7-day trial on Yearly only (Yearly default, Lifetime last), and Play grace period plus account hold. After 4–6 weeks of Play Console data, add one offer (raise lifetime, a low first month, or win-back).
+- App: `shouldUseProOffer` now accepts trial offers only on Yearly, so Monthly and Lifetime always show their plain Play price. Analyzer shows only the 3 existing Rive infos; Flutter 264/264.
+- Device check (OPPO CPH2565 Dark): a temporary, uncommitted QA catalog confirmed the paywall shows Yearly ₹299.00 with "7-day free trial" and Start free trial by default, Monthly ₹49.00 without a trial, and Lifetime ₹599.00 last ("Unlock for ₹599.00"). Real Play prices are not verifiable until the products exist and the app is installed from a Play testing track. [Evidence](docs/qa/2026-11-29-pro-paywall-prices/README.md).
+- Next (Play Console): create the products with these prices, add the yearly 7-day trial offer, and turn on grace period and account hold for `rooko_pro`. Recheck competitor prices from an Indian account.
+
+## Update listener device check and Focus tools hard paywall (2026-11-29)
+
+- Update listener, verified on OPPO CPH2565 with Rooko Accessibility on: `dumpsys activity broadcasts` showed Rooko's receiver for `PACKAGE_ADDED`/`PACKAGE_REPLACED`/`PACKAGE_REMOVED` (scheme `package`). An in-place reinstall of the phone's own YouTube 21.47.483 APK splits (`pm install-create -r`, same version, data kept; `lastUpdateTime` 21:15:16) changed today's `progress_day.coverageReason` from "A selected app version did not have a validated detector profile" to "Selected app was installed, updated, or removed during the day". Rooko's pid stayed 28381, the crash buffer had no Rooko entries, and the service stayed bound.
+- Later, an `am force-stop` of Rooko during the paywall check made Android turn Rooko Accessibility off (`accessibility_enabled=0`). The user must turn it back on.
+- Hard paywall (user confirmed the interpretation): without Pro, the Settings Focus tools row opens the full-screen paywall instead of the Focus tools page. Close returns to Settings; after an unlock, Open Focus tools opens the list; with Pro the row opens the list directly. A cold-start tap waits up to 2 s for the cached entitlement. The paywall now swaps to the unlocked confirmation in place (instead of `pushReplacement`) so `showRookoProPaywall` can return the result. FR-079, PRD section 6, AGENTS.md, and context updated.
+- Verification: three new Settings widget tests (locked opens paywall and Close returns, unlock then Open Focus tools, Pro opens directly); full Flutter suite 263/263; analyzer clean on `lib/features/settings`. On device, a non-unlocked debug build with a temporary gate log (since removed) showed `loaded=true active=false` and opened the paywall on the first tap, on a repeat tap, and after a cold restart; Close and system Back returned to Settings. One earlier run on the previous build opened the list directly; it could not be reproduced in four later attempts, and its cause is unknown.
+
 ## Rooko Pro paywall and billing (2026-11-29)
 
 - Implemented the Claude Design paywall (https://claude.ai/artifact/AENAY3jSKZw5NGyzEpKHAA) with real Google Play billing. At the user's direction, billing follows the Sync Spend client-only design: Flutter `in_app_purchase` in `lib/core/pro/` (`pro_products.dart`, `pro_billing_service.dart`, `pro_controller.dart`).

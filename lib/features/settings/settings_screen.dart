@@ -11,9 +11,11 @@ import '../../core/models/supported_app.dart';
 import '../../core/platform/privacy_policy_link.dart';
 import '../../core/platform/tracking_consent_dialog.dart';
 import '../../core/platform/tracking_platform.dart';
+import '../../core/pro/pro_controller.dart';
 import 'help_diagnostics_screen.dart';
 import 'help_feedback_sheets.dart';
 import 'focus_tools_screen.dart';
+import 'rooko_pro_paywall.dart';
 import 'local_release_notes.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -28,6 +30,7 @@ class SettingsScreen extends StatefulWidget {
     this.launchPrivacyPolicy,
     this.dailyCountLimitOpenRequest = 0,
     this.onDailyCountLimitOpenHandled,
+    this.pro,
   });
 
   final TrackingPlatform trackingPlatform;
@@ -39,6 +42,9 @@ class SettingsScreen extends StatefulWidget {
   final PrivacyPolicyLauncher? launchPrivacyPolicy;
   final int dailyCountLimitOpenRequest;
   final ValueChanged<int>? onDailyCountLimitOpenHandled;
+
+  /// Rooko Pro entitlement; defaults to the app-wide controller.
+  final ProController? pro;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -374,23 +380,43 @@ class _SettingsScreenState extends State<SettingsScreen>
     await showWhatsNewSheet(context, appVersion: version);
   }
 
-  void _openFocusTools({bool openDailyCountLimit = false}) {
+  /// Hard paywall: without Pro, Focus tools opens the Pro paywall instead of
+  /// the tool list. The list opens only after an unlock and Open Focus tools.
+  Future<void> _openFocusTools({bool openDailyCountLimit = false}) async {
+    final pro = widget.pro ?? ProController.shared;
+    if (!pro.loaded) {
+      // A cold-start tap waits briefly for the cached unlock (set early in
+      // load) so a paying user does not see the paywall flash.
+      try {
+        await pro.load().timeout(const Duration(seconds: 2));
+      } on TimeoutException {
+        // Fall through with whatever the cache has provided so far.
+      }
+      if (!mounted) return;
+    }
+    if (!pro.active) {
+      final unlocked = await showRookoProPaywall(context, pro: pro);
+      if (!mounted || !unlocked || !pro.active) return;
+    }
     final focusToolsKey = GlobalKey();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FocusToolsScreen(
-          key: focusToolsKey,
-          openInstagramProfile: widget.trackingPlatform.openInstagramProfile,
-          openInstagramHashtag: widget.trackingPlatform.openInstagramHashtag,
-          openInstagramApp: () =>
-              widget.trackingPlatform.openSupportedApp('instagram'),
-          openYoutubeDestination:
-              widget.trackingPlatform.openYoutubeDestination,
-          openYoutubeSearch: widget.trackingPlatform.openYoutubeSearch,
-          openYoutubeApp: () =>
-              widget.trackingPlatform.openSupportedApp('youtube'),
-          openExternalBrowser: widget.trackingPlatform.openExternalBrowser,
-          onSuccessfulLaunch: _returnToTodayAfterHandoff,
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FocusToolsScreen(
+            key: focusToolsKey,
+            pro: pro,
+            openInstagramProfile: widget.trackingPlatform.openInstagramProfile,
+            openInstagramHashtag: widget.trackingPlatform.openInstagramHashtag,
+            openInstagramApp: () =>
+                widget.trackingPlatform.openSupportedApp('instagram'),
+            openYoutubeDestination:
+                widget.trackingPlatform.openYoutubeDestination,
+            openYoutubeSearch: widget.trackingPlatform.openYoutubeSearch,
+            openYoutubeApp: () =>
+                widget.trackingPlatform.openSupportedApp('youtube'),
+            openExternalBrowser: widget.trackingPlatform.openExternalBrowser,
+            onSuccessfulLaunch: _returnToTodayAfterHandoff,
+          ),
         ),
       ),
     );

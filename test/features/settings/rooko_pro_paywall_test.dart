@@ -74,6 +74,28 @@ void main() {
     expect(trial?.freeTrialPeriod, 'P7D');
   });
 
+  test('only Yearly may carry a free trial', () {
+    const monthlyTrial = ProPlan(
+      id: ProPlanId.monthly,
+      price: 'â¹49',
+      priceAmountMicros: 49000000,
+      billingPeriod: 'P1M',
+      freeTrialPeriod: 'P7D',
+    );
+    const yearlyTrial = ProPlan(
+      id: ProPlanId.yearly,
+      price: 'â¹299',
+      priceAmountMicros: 299000000,
+      billingPeriod: 'P1Y',
+      freeTrialPeriod: 'P7D',
+    );
+    expect(shouldUseProOffer(null, monthlyTrial), isFalse);
+    expect(shouldUseProOffer(testMonthlyPlan, monthlyTrial), isFalse);
+    expect(shouldUseProOffer(null, testMonthlyPlan), isTrue);
+    expect(shouldUseProOffer(testYearlyPlan, yearlyTrial), isTrue);
+    expect(shouldUseProOffer(yearlyTrial, testYearlyPlan), isFalse);
+  });
+
   group('entitlement reconcile', () {
     test('owned purchase unlocks, caches, and mirrors to Kotlin', () async {
       final mirror = RecordingProEntitlementMirror();

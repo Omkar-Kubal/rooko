@@ -10,6 +10,10 @@ import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
 import 'package:rooko/features/settings/settings_screen.dart';
 import 'package:rooko/features/settings/focus_tool_sheet_header.dart';
+import 'package:rooko/core/pro/pro_billing_service.dart';
+import 'package:rooko/core/pro/pro_controller.dart';
+
+import '../../support/fake_pro_billing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +33,77 @@ void main() {
 
     expect(find.text('Creator shelf'), findsNWidgets(2));
     expect(find.text('No creators saved yet.'), findsOneWidget);
+  });
+
+  group('Focus tools hard paywall', () {
+    testWidgets('without Pro, Focus tools opens the paywall, not the list', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final pro = testProController(billing: FakeProBillingService());
+      await pro.load();
+      await _pumpSettings(tester, FakeSettingsPlatform(), pro: pro);
+
+      await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock Focus tools'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('focus-tools-creator-shelf')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('pro-paywall-close')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock Focus tools'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('focus-tools-creator-shelf')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('settings-focus-tools')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('unlocking then Open Focus tools lands on the tool list', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final billing = FakeProBillingService();
+      final pro = testProController(billing: billing);
+      await pro.load();
+      await _pumpSettings(tester, FakeSettingsPlatform(), pro: pro);
+
+      await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+      await tester.pumpAndSettle();
+      billing.emit(ProPurchaseState.purchased);
+      await tester.pumpAndSettle();
+      expect(find.text('Focus tools unlocked'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('pro-unlocked-open')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('focus-tools-creator-shelf')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('with Pro, Focus tools opens the list directly', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final pro = testProController(testUnlock: true);
+      await pro.load();
+      await _pumpSettings(tester, FakeSettingsPlatform(), pro: pro);
+
+      await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock Focus tools'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('focus-tools-creator-shelf')),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('the whole Focus tools row opens without a tap highlight', (
@@ -762,6 +837,7 @@ Future<void> _pumpSettings(
   Size viewSize = const Size(432, 960),
   double textScale = 1,
   ThemeData? theme,
+  ProController? pro,
 }) async {
   tester.view.physicalSize = viewSize;
   tester.view.devicePixelRatio = 1;
@@ -781,6 +857,7 @@ Future<void> _pumpSettings(
             appearance: AppAppearance.system,
             onAppearanceChanged: onAppearanceChanged ?? (_) {},
             launchPrivacyPolicy: launchPrivacyPolicy,
+            pro: pro,
           ),
         ),
       ),

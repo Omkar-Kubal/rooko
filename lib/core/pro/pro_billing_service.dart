@@ -117,11 +117,7 @@ class InAppPurchaseProBillingService implements ProBillingService {
     for (final product in response.productDetails) {
       final mapped = _mapProduct(product);
       if (mapped == null) continue;
-      final existing = found[mapped.id];
-      // Prefer an offer with a free trial over the plain base plan.
-      if (existing == null ||
-          (existing.freeTrialPeriod == null &&
-              mapped.freeTrialPeriod != null)) {
+      if (shouldUseProOffer(found[mapped.id], mapped)) {
         found[mapped.id] = mapped;
         _products[mapped.id] = product;
       }

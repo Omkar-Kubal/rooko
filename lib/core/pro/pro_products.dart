@@ -77,6 +77,17 @@ ProPlan? subscriptionPlanFromPhases(
   );
 }
 
+/// First-release offer plan (docs/strategy/2026-11-29-rooko-pro-pricing.md):
+/// only Yearly may carry a free trial, and it is preferred over the plain
+/// yearly base plan. Monthly and Lifetime use their plain price only, so a
+/// stray Play Console offer cannot change the launch plan.
+bool shouldUseProOffer(ProPlan? existing, ProPlan candidate) {
+  final hasTrial = candidate.freeTrialPeriod != null;
+  if (hasTrial && candidate.id != ProPlanId.yearly) return false;
+  if (existing == null) return true;
+  return existing.freeTrialPeriod == null && hasTrial;
+}
+
 /// Plain-language period for an ISO 8601 Play period like `P1Y` or `P7D`.
 String? describeProPeriod(String? period, {bool trial = false}) {
   if (period == null) return null;
