@@ -18,7 +18,7 @@ void main() {
     await _pumpSettings(tester, FakeSettingsPlatform());
 
     expect(
-      find.text('Creator, Hashtag, Long video, and Sleep routine'),
+      find.text('5 tools'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
@@ -62,7 +62,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey('focus-tools-long-video')),
+      find.byKey(const ValueKey('focus-tools-youtube-shelf')),
       findsOneWidget,
     );
     expect(
@@ -92,13 +92,13 @@ void main() {
     expect(find.text('Focus tools'), findsOneWidget);
   });
 
-  testWidgets('opens Long video directly from Focus tools', (tester) async {
+  testWidgets('opens YouTube shelf directly from Focus tools', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('focus-tools-long-video')));
+    await tester.tap(find.byKey(const ValueKey('focus-tools-youtube-shelf')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('youtube-search-field')), findsOneWidget);

@@ -55,6 +55,7 @@ class FocusToolsScreen extends StatelessWidget {
           AppSpacing.x8,
         ),
         children: [
+          const _FocusToolsSectionTitle('Shelves'),
           Card(
             color: colors.surfaceContainer,
             shape: RoundedRectangleBorder(
@@ -130,7 +131,7 @@ class FocusToolsScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.card),
             ),
             child: ListTile(
-              key: const ValueKey('focus-tools-long-video'),
+              key: const ValueKey('focus-tools-youtube-shelf'),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.x4,
                 vertical: AppSpacing.x1,
@@ -139,7 +140,7 @@ class FocusToolsScreen extends StatelessWidget {
                 icon: AppIcons.externalLink,
                 size: AppIconSizes.large,
               ),
-              title: Text('Long video', style: AppTypography.cardTitle),
+              title: Text('YouTube shelf', style: AppTypography.cardTitle),
               subtitle: Text(
                 'Saved YouTube destinations and search',
                 style: AppTypography.supporting.copyWith(
@@ -160,7 +161,8 @@ class FocusToolsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.x3),
+          const SizedBox(height: AppSpacing.x6),
+          const _FocusToolsSectionTitle('Pauses'),
           Card(
             color: colors.surfaceContainer,
             shape: RoundedRectangleBorder(
@@ -221,6 +223,27 @@ class FocusToolsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FocusToolsSectionTitle extends StatelessWidget {
+  const _FocusToolsSectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: AppSpacing.x2, bottom: AppSpacing.x2),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title.toUpperCase(),
+        style: AppTypography.supporting.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
 }
 
 Future<void> showDailyCountLimitSheet(BuildContext context) =>

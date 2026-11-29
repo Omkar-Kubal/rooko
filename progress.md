@@ -1,5 +1,13 @@
 # Rooko project progress
 
+## Focus tools polish and paid decision (2026-11-29)
+
+- UI: in Settings, the section header is now "Tools" and the row subtitle is "5 tools". The Focus tools page groups Creator shelf, Hashtag shelf, and YouTube shelf (renamed from Long video) under Shelves, and Sleep routine and Daily count limit under Pauses. The widget key is now `focus-tools-youtube-shelf`.
+- Decision: the user decided Focus tools will be paid features. `AGENTS.md`, `context.md`, PRD (sections 2.3, 3.1, 4.4, 6, 8, and PR-15), and SRS (FR-070 and release gates) now say this. Price, purchase type, trial, restore, entitlement design, and paywall placement are open. Until they are specified, no billing is added and Focus tools stay usable without payment.
+- Verification: analyzer shows only the three existing Rive infos. Settings and Today tests passed (99/99). Debug APK installed on OPPO CPH2565 (Dark): screenshots confirm the Tools header, "5 tools" subtitle, Shelves/Pauses sections, and the YouTube shelf row and sheet title. Light/AMOLED, TalkBack, and 200% text not checked on device.
+- Build note: in the agent sandbox, Room KSP fails because sqlite-jdbc cannot use `C:\WINDOWS\TEMP\`. Set `TEMP`, `TMP`, and `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=<dir> -Dorg.sqlite.tmpdir=<dir>` to a writable folder, then `gradlew --stop` and rebuild.
+- Observed after reinstall: Today showed the "Allow access" banner while Settings showed Accessibility "On". Not investigated.
+
 ## Daily count limit page redesign (2026-11-28)
 
 - At the user's request, drafted a redesign of the Daily count limit sheet in Claude Design (private canvas: https://claude.ai/artifact/S5KFC4mHbXc8W6G6G1mKKy). It matches the Sleep routine redesign: Dark theme, Google Sans, borderless sections with small uppercase labels, white pill actions, and the approved app logos and Rook art. The canvas has five 390×844 artboards:

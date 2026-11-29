@@ -485,7 +485,7 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              const FocusToolSheetHeader(title: 'Long video'),
+              const FocusToolSheetHeader(title: 'YouTube shelf'),
               Expanded(child: content),
             ],
           ),
@@ -504,7 +504,7 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
             size: AppIconSizes.large,
           ),
         ),
-        title: Text('Long video', style: AppTypography.pageTitle),
+        title: Text('YouTube shelf', style: AppTypography.pageTitle),
       ),
       body: SafeArea(child: content),
     );

@@ -160,7 +160,7 @@ void main() {
     expect(find.text('Accessibility access'), findsOneWidget);
   });
 
-  testWidgets('Long video returns to the Today destination after handoff', (
+  testWidgets('YouTube shelf returns to the Today destination after handoff', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('focus-tools-long-video')));
+    await tester.tap(find.byKey(const ValueKey('focus-tools-youtube-shelf')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('youtube-open-app')));
     await tester.pumpAndSettle();

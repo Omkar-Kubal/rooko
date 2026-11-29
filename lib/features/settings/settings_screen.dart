@@ -555,7 +555,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
         const SizedBox(height: AppSpacing.x4),
         _SettingsGroup(
-          title: 'Focus tools',
+          title: 'Tools',
           children: [
             ListTile(
               key: const ValueKey('settings-focus-tools'),
@@ -563,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
               title: Text('Focus tools', style: AppTypography.cardTitle),
               subtitle: Text(
-                'Creator, Hashtag, Long video, and Sleep routine',
+                '5 tools',
                 style: AppTypography.supporting.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
