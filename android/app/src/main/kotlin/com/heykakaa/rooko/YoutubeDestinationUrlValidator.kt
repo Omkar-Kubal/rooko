@@ -14,11 +14,17 @@ internal object YoutubeDestinationUrlValidator {
     fun canonicalize(value: String?): String? {
         if (value.isNullOrBlank()) return null
         val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return null
+        // http links are upgraded to https on the same exact hosts; fragments such as
+        // `#t=30` are dropped rather than rejected.
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        val allowedPorts = when (scheme) {
+            "https" -> setOf(-1, 443)
+            "http" -> setOf(-1, 80)
+            else -> return null
+        }
         if (!uri.isAbsolute ||
-            !uri.scheme.equals("https", ignoreCase = true) ||
             !uri.rawUserInfo.isNullOrEmpty() ||
-            uri.port !in setOf(-1, 443) ||
-            uri.rawFragment != null
+            uri.port !in allowedPorts
         ) return null
 
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
@@ -37,6 +43,19 @@ internal object YoutubeDestinationUrlValidator {
             segments.size == 1 && segments.single() == "watch" -> {
                 val ids = queryValues(uri.rawQuery, "v")
                 val id = ids.singleOrNull()?.takeIf(videoId::matches) ?: return null
+                val lists = queryValues(uri.rawQuery, "list")
+                when {
+                    lists.isEmpty() -> "https://www.youtube.com/watch?v=$id"
+                    else -> {
+                        val list = lists.singleOrNull()?.takeIf(playlistId::matches)
+                            ?: return null
+                        "https://www.youtube.com/watch?v=$id&list=$list"
+                    }
+                }
+            }
+
+            segments.size == 2 && segments.first() in setOf("live", "embed") -> {
+                val id = segments.last().takeIf(videoId::matches) ?: return null
                 "https://www.youtube.com/watch?v=$id"
             }
 

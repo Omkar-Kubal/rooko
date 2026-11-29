@@ -6,6 +6,7 @@ import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/models/creator_profile.dart';
 import 'creator_shelf_repository.dart';
+import 'focus_tool_accent.dart';
 import 'focus_tool_sheet_header.dart';
 
 typedef InstagramProfileOpener = Future<bool> Function(String handle);
@@ -220,12 +221,14 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
     final colors = Theme.of(context).colorScheme;
     final content = _loading
         ? const Center(
+            heightFactor: 1,
             child: CircularProgressIndicator(
               semanticsLabel: 'Loading saved creators',
             ),
           )
         : _loadFailed
         ? Center(
+            heightFactor: 1,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.x6),
               child: Column(
@@ -249,6 +252,7 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
             ),
           )
         : ListView(
+            shrinkWrap: widget.inBottomSheet,
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.x4,
               AppSpacing.x3,
@@ -258,7 +262,12 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
             children: [
               Text(
                 'Save Instagram profiles you want to revisit.',
-                style: AppTypography.body,
+                style: AppTypography.body.copyWith(
+                  color: FocusToolAccentStyle.text(
+                    context,
+                    FocusToolAccent.instagram,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.x2),
               Text(
@@ -272,6 +281,10 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
                   key: const ValueKey('creator-add-button'),
+                  style: FocusToolAccentStyle.primaryButton(
+                    context,
+                    FocusToolAccent.instagram,
+                  ),
                   onPressed: () => _openEditor(),
                   icon: const AppIcon(icon: AppIcons.add),
                   label: const Text('Add creator'),
@@ -329,9 +342,13 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
         color: colors.surface,
         child: SafeArea(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const FocusToolSheetHeader(title: 'Creator shelf'),
-              Expanded(child: content),
+              const FocusToolSheetHeader(
+                title: 'Creator shelf',
+                accent: FocusToolAccent.instagram,
+              ),
+              Flexible(fit: FlexFit.loose, child: content),
             ],
           ),
         ),
@@ -349,7 +366,15 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
             size: AppIconSizes.large,
           ),
         ),
-        title: Text('Creator shelf', style: AppTypography.pageTitle),
+        title: Text(
+          'Creator shelf',
+          style: AppTypography.pageTitle.copyWith(
+            color: FocusToolAccentStyle.text(
+              context,
+              FocusToolAccent.instagram,
+            ),
+          ),
+        ),
       ),
       body: SafeArea(child: content),
     );
@@ -369,7 +394,12 @@ class _CreatorShelfScreenState extends State<CreatorShelfScreen> {
       fit: BoxFit.contain,
       excludeFromSemantics: true,
     ),
-    title: Text('@$handle', style: AppTypography.cardTitle),
+    title: Text(
+      '@$handle',
+      style: AppTypography.cardTitle.copyWith(
+        color: FocusToolAccentStyle.text(context, FocusToolAccent.instagram),
+      ),
+    ),
     subtitle: const Text('Instagram profile'),
     trailing: PopupMenuButton<_CreatorAction>(
       key: ValueKey('creator-options-$handle'),

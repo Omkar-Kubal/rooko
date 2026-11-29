@@ -1,5 +1,76 @@
 # Rooko project progress
 
+## Rooko Pro paywall and billing (2026-11-29)
+
+- Implemented the Claude Design paywall (https://claude.ai/artifact/AENAY3jSKZw5NGyzEpKHAA) with real Google Play billing. At the user's direction, billing follows the Sync Spend client-only design: Flutter `in_app_purchase` in `lib/core/pro/` (`pro_products.dart`, `pro_billing_service.dart`, `pro_controller.dart`).
+- Products (user choice: lifetime plus subscriptions): non-consumable `rooko_pro_lifetime` and subscription `rooko_pro` with `yearly` and `monthly` base plans. Prices and trials come only from Play.
+- Entitlement: a local cache is reconciled with Play on launch (`main.dart`), on resume, and on Restore. A missing purchase clears Pro only when Play answers; the cache is kept when Play is unavailable. Pending, cancelled, and failed purchases never unlock. Owned purchases are acknowledged. No tokens are stored or logged, and no purchase analytics are sent. The active flag is mirrored to Kotlin (`com.heykakaa.rooko/pro_v1`, `ProEntitlementStore`, excluded from backup). `ProFocusGate` disables the Sleep routine and Daily count limit pauses without Pro, keeping their saved settings. Non-release builds can force Pro with `--dart-define=ROOKO_TEST_PRO_UNLOCK=true`.
+- UI: `rooko_pro_paywall.dart` contains the paywall (Yearly/Monthly/Lifetime cards, a saving badge, Restore, unavailable state, pending message), the locked-tool sheet, PRO chips, the Pro banner, and the unlocked screen. Focus tools has a gold crown that opens the paywall; locked rows open the locked sheet. New gold container tokens are mirrored in `web/global.css`.
+- Docs: AGENTS.md, context.md, PRD §6/§8/PR-15, and SRS FR-070 plus new FR-079 are updated.
+- Verification: analyzer shows only the three existing Rive infos. Flutter 260/260, including 15 new Pro tests. Android unit tests 241/243: the 2 failures are `ProgressMigrationTest` failing to open a Robolectric SQLite file under the sandbox temp folder, an environment issue. `SupportedPackageChangeTest` failed once in a full run and passed both alone and in a full rerun. On OPPO CPH2565 Dark, the locked Focus tools page and the paywall render as designed, and the paywall shows "Plans aren't available" because no Play products exist yet.
+- Not done: create the products in Play Console and test with a license tester (each plan's purchase, cancel, pending, restore after reinstall, offline launch). Check Light/AMOLED and TalkBack on device. Update the Play Data Safety form. This model is not server-verified, so refund and fraud resistance would need Play Developer API verification later.
+
+## Edge-case fixes (2026-11-29)
+
+- At the user's request ("fix all"), fixed six non-paywall edge cases from the inventory:
+  - `DailyCountLimitStore.load()` reads each field independently; an invalid limit turns the limit off and resets it to 100 while keeping consent and the unblocked date.
+  - `DailyCountLimitEvaluator.isUnblocked` keeps an unblock when the device date is up to one day earlier than the saved date (westward travel) and ignores a saved date further ahead.
+  - Clock/timezone bypass accepted by decision: FR-078 and PRD now say the limit follows the device clock; Unblock for today already lifts it in one tap.
+  - YouTube shelf (Kotlin and Dart validators) upgrades `http` to HTTPS, drops fragments, accepts `/live/<id>` and `/embed/<id>`, keeps `watch?v=…&list=…`, and explains that YouTube Music links are unsupported. FR-076 updated.
+  - The Accessibility service now listens for Instagram/YouTube install, update, and removal. It drops cached feed recognition, observed time, active items, the floating counter, and any pause overlay for that app; invalidates the day when the app is selected; and re-resolves monitored packages and profiles. Before this, monitored package names were fixed at selection time, so an app installed or updated later could stay unmonitored until the selection changed.
+  - Sleep boundary timer: no change. Every feed event re-evaluates the schedule with the current time, and `postDelayed` only pauses in deep sleep, which does not happen with the screen on; screen-on and time-change broadcasts refresh. A device check at a window start is still useful.
+- Verification: Flutter YouTube model/repository/screen tests 22/22 and analyzer clean on the changed Dart files. Full Android `:app:testDebugUnitTest` (JDK 21, scratchpad temp dir): 243 tests with 2 `ProgressMigrationTest` failures. Both are sandbox `SQLiteCantOpenDatabaseException` on Robolectric's temp database path, in a test this change does not touch. A rerun of `SupportedPackageChangeTest` (3), `DailyCountLimitTest` (9), and `YoutubeDestinationUrlValidatorTest` (5) passed. `:app:assembleDebug` succeeded on retry; two earlier attempts failed without a captured error. The debug APK (built 20:43) installed in place on OPPO CPH2565 on the third attempt; the first two were refused with `INSTALL_FAILED_VERIFICATION_FAILURE`. Rooko launched to Today with no crash-buffer entries; Today showed Sleeping and the access banner because Rooko Accessibility was already off (`enabled_accessibility_services` = null). Settings → Focus tools showed the Pro paywall with "Plans aren't available right now", and every tool row read "Requires Rooko Pro". The YouTube shelf link check and the package-update receiver check were not run: the build has no debug Pro override (the Kotlin billing manager and `rooko_debug_pro` handling were removed in a concurrent change at 20:27–20:28), and the receiver only registers while Accessibility is on.
+  - Follow-up: no new bypass code was needed. The new Flutter billing already has a debug/profile-only `--dart-define=ROOKO_TEST_PRO_UNLOCK=true`, which is also passed to the Kotlin pause service. A debug APK built with it (`flutter build apk --debug`, containing the concurrent working-tree changes) installed on the OPPO, and Focus tools showed all five tools unlocked. YouTube shelf on device:
+    - `http://youtu.be/dQw4w9WgXcQ#t=30` saved as "Video · dQw4w9WgXcQ".
+    - `https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOe&index=2` saved as a separate entry; opening it handed off to YouTube, which showed the video.
+    - `https://music.youtube.com/watch?v=…` showed "YouTube Music links are not supported."
+    - Both test entries were then removed, leaving the user's existing saketgokhale channel entry.
+  - The package-update receiver is still unchecked on device because Rooko Accessibility remains off. The OPPO now runs the Pro-unlocked debug build. In this sandbox, Gradle needs `JAVA_HOME` plus `TMP`/`TEMP`/`-Dorg.sqlite.tmpdir` set to a writable folder, or KSP fails.
+
+## Edge-case inventory (2026-11-29)
+
+- At the user's request, compiled an edge-case review list from the PRD, SRS, progress notes, and a targeted code read: [docs/qa/2026-11-29-edge-cases.md](docs/qa/2026-11-29-edge-cases.md). No code changed.
+- Code gaps flagged for decision: cached Pro entitlement has no maximum age and is refreshed only from the Activity; purchase acknowledgment failures are ignored; non-zero intro prices are hidden on plan cards; billing callbacks may hang on early disconnect; a corrupt Daily count limit value also clears its consent; the unblocked date can re-pause after westward travel; clock/timezone changes can bypass the limit; the YouTube shelf rejects fragment, `http`, `/live/`, `/embed/`, and YouTube Music links.
+
+## Paywall UI removal (2026-11-29)
+
+- At the user's request, removed the temporary Pro bottom sheet, its Focus tools entry, tests, and related product notes. The existing gold crown in Settings and all five usable Focus tools remain. Billing and paywall behavior still await a product decision.
+- Verification: Settings tests passed 26/26, focused analyzer found no issues, and the Android debug APK built and installed on OPPO CPH2565. The device Focus tools page shows Creator shelf and no Pro action. Android reports Rooko Accessibility enabled again after reinstall.
+- The untracked screenshots created for the removed preview remain under `docs/qa/2026-11-29-paywall-preview/`: automatic command review blocked their deletion, including a single-file removal attempt. They are not app assets or referenced by active source.
+
+## Rooko Pro paywall design (2026-11-29)
+
+- At the user's request, drafted a paywall in Claude Design (private canvas: https://claude.ai/artifact/AENAY3jSKZw5NGyzEpKHAA). It uses Google Sans, Rooko's Dark/Light tokens, the Focus tools accent colors, the gold Pro role, and Victorious Rook art. There are five 390×844 artboards:
+  - Paywall (Dark): the five tools, a plan picker, a white Continue pill, Restore purchase, and a note that Tracking, Progress, and Rook stay free.
+  - Focus tools locked: a Get Pro banner and PRO lock chips on each row.
+  - Tapped a locked tool: a Sleep routine sheet with an example schedule and See Pro plans.
+  - Unlocked: a confirmation with Open Focus tools.
+  - Paywall (Light).
+- The Offer tweak switches between subscription (Yearly/Monthly) and one-time (Lifetime); a Trial tweak changes the yearly line and the button text. All prices, savings, and trial lengths are `[YOUR PRICE]`-style placeholders, because PRD §8 item 8 is still open.
+- Design only: no app code changed. A paywall with plans, prices, or a purchase action still needs PRD/SRS specification before it is built (`AGENTS.md`). Not checked: rendering on the canvas, TalkBack, and 200% text.
+
+## Golden Pro crown (2026-11-29)
+
+- Changed the Settings Focus tools crown from the combined pink accent to gold, using mirrored Light and Dark/AMOLED tokens. Focused Settings/theme tests passed 32/32, including a red/green crown-color check and contrast against all three card surfaces. Full Flutter suite passed 243/243; analyzer exited 0 with three existing Rive deprecation infos; `git diff --check` passed. Rebuilt and installed the debug APK in place on OPPO CPH2565 / Android 15; the [Dark screenshot](docs/qa/2026-11-29-focus-tools-accents/settings-gold-crown.png) shows the gold crown. Accessibility remained enabled and bound; Settings showed the floating counter switch checked. Light/AMOLED and TalkBack were not checked on device.
+
+## Settings row interactions and Pro crown (2026-11-29)
+
+- Added a crown beside Focus tools in Settings to mark its planned Pro status. It has a TalkBack label; billing and access behavior are unchanged. Focused widget test passed after a red/green check. The crown fits at 200% text in a short-screen widget check, and the OPPO Dark screenshot is in [device evidence](docs/qa/2026-11-29-focus-tools-accents/README.md). Its color was later changed to gold as recorded above.
+- Settings rows now respond to taps across the option, including Accessibility access, Focus tools, and Appearance; existing Apps, Floating counter, Support, and Privacy Policy whole-row actions remain. Chevrons in Apps, Focus tools, and Support are decorative within their row tap targets. The Settings page uses transparent ink feedback for row taps. On OPPO CPH2565 / Android 15, tapping the Focus tools title and chevron area opened the page, and tapping the Appearance title opened its menu. The final debug APK was built and installed in place; Rooko Accessibility remained enabled and bound. Settings widget tests passed 25/25; full Flutter suite passed 241/241; analyzer exited 0 with three existing Rive deprecation infos; `git diff --check` passed. Light/AMOLED and TalkBack were not checked on device.
+
+## Focus tools color accents (2026-11-29)
+
+- Implemented: Instagram-themed color for Creator and Hashtag, YouTube-themed color for YouTube, and colored headings and important text across all five Focus tools sheets. The five Focus tools list row icons and arrows now match their title accents. Shared accent roles, title rules, key text, app rows, and primary actions use mirrored Flutter/CSS tokens. PRD, SRS, `AGENTS.md`, the design skill, and `context.md` record the exception to the neutral palette.
+- Focused Settings tests passed 19/19, full Flutter suite 235/235, analyzer exited 0 with three existing Rive deprecation infos, and `git diff --check` passed. A contrast test checks the new text and action roles at 4.5:1 across Light, Dark, and AMOLED surfaces.
+- Built and installed with `flutter run -d b5637f72 --no-pub`. On OPPO CPH2565 / Android 15 in Dark appearance, all five sheets and the Focus tools list were opened and captured: [device evidence](docs/qa/2026-11-29-focus-tools-accents/README.md). The list screenshot was retaken after hot reloading the colored icons and arrows. The focused Settings/theme run passed 25/25 (including an icon-color widget check that failed before the change), analyzer exited 0 with three existing Rive deprecation infos, and `git diff --check` passed. Accessibility was restored and bound after installation; Settings showed Accessibility On and floating counter overlay access on. Light, AMOLED, large text, and TalkBack were not checked on device. No live feed walkthrough was run.
+
+## Compact Focus tools sheets (2026-11-29)
+
+- Implemented: all five Focus tools sheets now size to their content up to a viewport cap, with scrolling for longer content and 200% text. The shared header, Close action, drag handle, Back dismissal, and reduced-motion transition remain in place.
+- Settings widget checks cover the three shelf empty states, both pause editors, and all five sheets on a short 432×640 viewport at 200% text; the focused Settings suite passed 19/19.
+- PRD, SRS, and `context.md` now describe content-sized sheets. This is a presentation change; no Focus tool behavior, billing, or privacy flow changed.
+- Verification: `flutter test --no-pub` passed 234/234; `flutter analyze --no-pub` exited 0 with three existing Rive deprecation infos in `rook_mascot.dart`; `git diff --check` passed. `flutter run -d b5637f72 --no-pub` built, installed, and launched on OPPO CPH2565 / Android 15. All five sheets were opened in Dark appearance; Creator, Hashtag, and YouTube fit their content, and Sleep routine's Save action was reached by scrolling. The focused Settings suite passed 19/19 after the device run. Screenshots and limitations: [OPPO sheet check](docs/qa/2026-11-29-focus-tools-sheets/README.md). Accessibility and floating counter were restored after reinstall. TalkBack and large text were not checked on device.
+
 ## Focus tools polish and paid decision (2026-11-29)
 
 - UI: in Settings, the section header is now "Tools" and the row subtitle is "5 tools". The Focus tools page groups Creator shelf, Hashtag shelf, and YouTube shelf (renamed from Long video) under Shelves, and Sleep routine and Daily count limit under Pauses. The widget key is now `focus-tools-youtube-shelf`.

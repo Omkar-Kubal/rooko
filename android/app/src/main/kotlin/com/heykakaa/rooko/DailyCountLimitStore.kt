@@ -7,19 +7,36 @@ import java.time.LocalDate
 internal class DailyCountLimitStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
+    /**
+     * Reads each field on its own so one corrupt value cannot erase the others. An invalid
+     * limit fails closed: the limit is off and reset to the default, while consent and the
+     * unblocked date are kept.
+     */
     @Synchronized
-    fun load(): DailyCountLimitState = runCatching {
-        val enabled = preferences.getBoolean(ENABLED_KEY, false)
-        val limit = preferences.getInt(LIMIT_KEY, DailyCountLimitConfig.DEFAULT_LIMIT)
-        val consent = preferences.getBoolean(DISCLOSURE_KEY, false)
-        val rawDate = preferences.getString(UNBLOCKED_DATE_KEY, null)
-        val date = rawDate?.let(LocalDate::parse)
-        DailyCountLimitState(
-            config = DailyCountLimitConfig(enabled && consent, limit),
+    fun load(): DailyCountLimitState {
+        val consent = runCatching { preferences.getBoolean(DISCLOSURE_KEY, false) }
+            .getOrDefault(false)
+        val enabled = runCatching { preferences.getBoolean(ENABLED_KEY, false) }
+            .getOrDefault(false)
+        val validLimit = runCatching {
+            preferences.getInt(LIMIT_KEY, DailyCountLimitConfig.DEFAULT_LIMIT)
+        }.getOrNull()?.takeIf(::isValidLimit)
+        val date = runCatching {
+            preferences.getString(UNBLOCKED_DATE_KEY, null)?.let(LocalDate::parse)
+        }.getOrNull()
+        return DailyCountLimitState(
+            config = DailyCountLimitConfig(
+                enabled = enabled && consent && validLimit != null,
+                limit = validLimit ?: DailyCountLimitConfig.DEFAULT_LIMIT,
+            ),
             disclosureAccepted = consent,
             unblockedDate = date,
         )
-    }.getOrDefault(DailyCountLimitState())
+    }
+
+    private fun isValidLimit(limit: Int): Boolean =
+        limit in DailyCountLimitConfig.MIN_LIMIT..DailyCountLimitConfig.MAX_LIMIT &&
+            limit % DailyCountLimitConfig.STEP == 0
 
     @Synchronized
     fun saveConfig(config: DailyCountLimitConfig) {

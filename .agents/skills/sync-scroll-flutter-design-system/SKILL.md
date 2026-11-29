@@ -33,10 +33,12 @@ Global UI typeface: **Google Sans**, bundled from the Google Sans Project under 
 | Spacing | 4, 8, 12, 16, 24, 32 dp (`AppSpacing`) |
 | Radii | card 16 dp, sheet 24 dp, pill 999 dp (`AppRadii`) |
 | UI colors | Light canvas/card `#FFFFFF`, Dark canvas `#080808` and card `#171717`, AMOLED canvas/card `#000000`; black/white primary text, Dark/AMOLED selected control fill `#303030` with white foreground, supporting text `#595959` / `#BDBDBD`, dividers `#D9D9D9` / `#404040` (`AppColors`) |
+| Focus tool accents | Instagram purple/pink/orange, YouTube red, and a combined pink/red role in Light and Dark/AMOLED; use `FocusToolAccentStyle` and mirrored `AppColors`/CSS tokens |
+| Settings Pro crown | Gold `#996600` in Light and `#FFD166` in Dark/AMOLED; use mirrored `AppColors`/CSS tokens |
 
 When a value changes, update this reference table if needed, the Dart token, and its CSS mirror together.
 
-Keep the application UI black and white dominant across surfaces, text, controls, and progress. Use neutral gray for Dark/AMOLED selected control fills, supporting text, outlines, dividers, and disabled states. Only Rook art and supported-app logos retain color; status icons and text use monochrome roles.
+Keep the application UI black and white dominant across surfaces, text, controls, and progress. Use neutral gray for Dark/AMOLED selected control fills, supporting text, outlines, dividers, and disabled states. Rook art and supported-app logos retain color. Focus tools use the user-directed app-themed accents for headings, list row icons and arrows, key values, app names, and primary actions; the combined tools use both Instagram and YouTube colors. The Settings Pro crown uses accessible gold in Light, Dark, and AMOLED. Keep other status icons and text monochrome, and retain a text or icon cue for every state.
 
 ## Rook and motion
 

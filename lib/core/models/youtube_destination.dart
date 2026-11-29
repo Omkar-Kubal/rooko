@@ -14,12 +14,25 @@ class YoutubeDestination {
 
   static YoutubeDestination parse(String input, {String? label}) {
     final uri = Uri.tryParse(input.trim());
+    // http links are upgraded to https on the same exact hosts; fragments such
+    // as `#t=30` are dropped rather than rejected.
+    final scheme = uri?.scheme.toLowerCase();
+    final defaultPort = switch (scheme) {
+      'https' => 443,
+      'http' => 80,
+      _ => null,
+    };
+    if (uri != null &&
+        uri.hasAuthority &&
+        defaultPort != null &&
+        uri.host.toLowerCase() == 'music.youtube.com') {
+      throw const FormatException('YouTube Music links are not supported.');
+    }
     if (uri == null ||
         !uri.hasAuthority ||
-        uri.scheme.toLowerCase() != 'https' ||
+        defaultPort == null ||
         uri.userInfo.isNotEmpty ||
-        uri.port != 443 ||
-        uri.hasFragment ||
+        uri.port != defaultPort ||
         !_hosts.contains(uri.host.toLowerCase())) {
       throw const FormatException(
         'Enter a valid YouTube video, playlist, or channel link.',
@@ -50,6 +63,22 @@ class YoutubeDestination {
         throw const FormatException('Enter a valid YouTube video link.');
       }
       final id = ids.single;
+      final lists = uri.queryParametersAll['list'];
+      if (lists != null &&
+          (lists.length != 1 || !_playlistId.hasMatch(lists.single))) {
+        throw const FormatException('Enter a valid YouTube playlist link.');
+      }
+      kind = YoutubeDestinationKind.video;
+      canonicalUrl = lists == null
+          ? 'https://www.youtube.com/watch?v=$id'
+          : 'https://www.youtube.com/watch?v=$id&list=${lists.single}';
+      defaultLabel = 'Video · $id';
+    } else if (segments.length == 2 &&
+        const {'live', 'embed'}.contains(segments.first)) {
+      final id = segments.last;
+      if (!_videoId.hasMatch(id)) {
+        throw const FormatException('Enter a valid YouTube video link.');
+      }
       kind = YoutubeDestinationKind.video;
       canonicalUrl = 'https://www.youtube.com/watch?v=$id';
       defaultLabel = 'Video · $id';

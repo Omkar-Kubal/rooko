@@ -4,6 +4,7 @@ import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/models/youtube_destination.dart';
+import 'focus_tool_accent.dart';
 import 'focus_tool_sheet_header.dart';
 import 'youtube_destination_repository.dart';
 
@@ -288,12 +289,14 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
     final colors = Theme.of(context).colorScheme;
     final content = _loading
         ? const Center(
+            heightFactor: 1,
             child: CircularProgressIndicator(
               semanticsLabel: 'Loading saved YouTube destinations',
             ),
           )
         : _loadFailed
         ? Center(
+            heightFactor: 1,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.x6),
               child: Column(
@@ -317,6 +320,7 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
             ),
           )
         : ListView(
+            shrinkWrap: widget.inBottomSheet,
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.x4,
               AppSpacing.x3,
@@ -326,7 +330,12 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
             children: [
               Text(
                 'Choose a saved video, playlist, or channel, or search YouTube.',
-                style: AppTypography.body,
+                style: AppTypography.body.copyWith(
+                  color: FocusToolAccentStyle.text(
+                    context,
+                    FocusToolAccent.youtube,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.x2),
               Text(
@@ -340,6 +349,10 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
                   key: const ValueKey('youtube-add-destination'),
+                  style: FocusToolAccentStyle.primaryButton(
+                    context,
+                    FocusToolAccent.youtube,
+                  ),
                   onPressed: () => _openEditor(),
                   icon: const AppIcon(icon: AppIcons.add),
                   label: const Text('Add destination'),
@@ -416,6 +429,10 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
                   key: const ValueKey('youtube-search-button'),
+                  style: FocusToolAccentStyle.primaryButton(
+                    context,
+                    FocusToolAccent.youtube,
+                  ),
                   onPressed: _searching ? null : () => _startSearch(),
                   icon: _searching
                       ? const SizedBox.square(
@@ -484,9 +501,13 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
         color: colors.surface,
         child: SafeArea(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const FocusToolSheetHeader(title: 'YouTube shelf'),
-              Expanded(child: content),
+              const FocusToolSheetHeader(
+                title: 'YouTube shelf',
+                accent: FocusToolAccent.youtube,
+              ),
+              Flexible(fit: FlexFit.loose, child: content),
             ],
           ),
         ),
@@ -504,7 +525,12 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
             size: AppIconSizes.large,
           ),
         ),
-        title: Text('YouTube shelf', style: AppTypography.pageTitle),
+        title: Text(
+          'YouTube shelf',
+          style: AppTypography.pageTitle.copyWith(
+            color: FocusToolAccentStyle.text(context, FocusToolAccent.youtube),
+          ),
+        ),
       ),
       body: SafeArea(child: content),
     );
@@ -519,7 +545,12 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
         ),
         onTap: () => _openDestination(destination),
         leading: const AppIcon(icon: AppIcons.externalLink),
-        title: Text(destination.label, style: AppTypography.cardTitle),
+        title: Text(
+          destination.label,
+          style: AppTypography.cardTitle.copyWith(
+            color: FocusToolAccentStyle.text(context, FocusToolAccent.youtube),
+          ),
+        ),
         subtitle: Text(_kindLabel(destination.kind)),
         trailing: PopupMenuButton<_DestinationAction>(
           key: ValueKey('youtube-destination-options-$index'),

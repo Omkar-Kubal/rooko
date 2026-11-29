@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rooko/app.dart';
 import 'package:rooko/core/design_system/app_colors.dart';
+import 'package:rooko/core/design_system/app_icons.dart';
 import 'package:rooko/core/design_system/app_theme.dart';
 import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
 import 'package:rooko/features/settings/settings_screen.dart';
+import 'package:rooko/features/settings/focus_tool_sheet_header.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,10 +20,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
-    expect(
-      find.text('5 tools'),
-      findsOneWidget,
-    );
+    expect(find.text('5 tools'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
     expect(find.text('Focus tools'), findsOneWidget);
@@ -31,26 +31,34 @@ void main() {
     expect(find.text('No creators saved yet.'), findsOneWidget);
   });
 
-  testWidgets('only the Focus tools CTA is actionable', (tester) async {
+  testWidgets('the whole Focus tools row opens without a tap highlight', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
     final tile = tester.widget<ListTile>(
       find.byKey(const ValueKey('settings-focus-tools')),
     );
-    expect(tile.onTap, isNull);
+    expect(tile.onTap, isNotNull);
     expect(
       find.byKey(const ValueKey('settings-focus-tools-open')),
       findsOneWidget,
     );
+    final rowTheme = Theme.of(
+      tester.element(find.byKey(const ValueKey('settings-focus-tools'))),
+    );
+    expect(rowTheme.splashFactory, NoSplash.splashFactory);
+    expect(rowTheme.highlightColor, Colors.transparent);
 
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('focus-tools-purposeful-launch')),
-      findsNothing,
+      find.byKey(const ValueKey('focus-tools-creator-shelf')),
+      findsOneWidget,
     );
-
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
     expect(
@@ -73,6 +81,111 @@ void main() {
       find.byKey(const ValueKey('focus-tools-purposeful-launch')),
       findsNothing,
     );
+  });
+
+  testWidgets('Focus tools title shows an accessible Pro crown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(tester, FakeSettingsPlatform());
+
+    final row = tester.widget<ListTile>(
+      find.byKey(const ValueKey('settings-focus-tools')),
+    );
+    expect(row.onTap, isNotNull);
+    expect(
+      find.byKey(const ValueKey('settings-focus-tools-pro-crown')),
+      findsOneWidget,
+    );
+    final crown = tester.widget<AppIcon>(
+      find.byKey(const ValueKey('settings-focus-tools-pro-crown')),
+    );
+    expect(crown.icon, AppIcons.crown);
+    expect(crown.semanticLabel, 'Rooko Pro');
+    expect(crown.color, AppColors.proGoldLight);
+    expect(
+      find.byKey(const ValueKey('settings-focus-tools-open')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Focus tools crown fits at 200% text', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(
+      tester,
+      FakeSettingsPlatform(),
+      viewSize: const Size(432, 640),
+      textScale: 2,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('settings-focus-tools-pro-crown')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('settings-focus-tools-pro-crown')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Pro crown uses bright gold in Dark and AMOLED', (tester) async {
+    for (final theme in [AppTheme.dark, AppTheme.amoledBlack]) {
+      SharedPreferences.setMockInitialValues({});
+      await _pumpSettings(tester, FakeSettingsPlatform(), theme: theme);
+      final crown = tester.widget<AppIcon>(
+        find.byKey(const ValueKey('settings-focus-tools-pro-crown')),
+      );
+      expect(crown.color, AppColors.proGoldDark);
+    }
+  });
+
+  testWidgets('Accessibility row opens from its title', (tester) async {
+    final platform = FakeSettingsPlatform();
+    await _pumpSettings(tester, platform);
+
+    await tester.tap(find.text('Accessibility access'));
+    await tester.pumpAndSettle();
+    expect(platform.accessibilitySettingsCalls, 1);
+  });
+
+  testWidgets('Apps chevron remains part of the row tap target', (
+    tester,
+  ) async {
+    await _pumpSettings(tester, FakeSettingsPlatform());
+
+    await tester.tap(find.byKey(const ValueKey('settings-apps-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Select apps to track'), findsOneWidget);
+  });
+
+  testWidgets('Appearance row opens from its title', (tester) async {
+    await _pumpSettings(tester, FakeSettingsPlatform());
+    await tester.ensureVisible(find.text('Appearance'));
+
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    expect(find.text('AMOLED'), findsOneWidget);
+  });
+
+  testWidgets('Focus tools row icons use their app accents', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(tester, FakeSettingsPlatform());
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+    await tester.pumpAndSettle();
+
+    final expected = <String, Color>{
+      'focus-tools-creator-shelf': AppColors.instagramPinkLight,
+      'focus-tools-hashtag-shelf': AppColors.instagramPinkLight,
+      'focus-tools-youtube-shelf': AppColors.youtubeRedLight,
+      'focus-tools-sleep-routine': AppColors.focusCombinedLight,
+      'focus-tools-daily-count-limit': AppColors.focusCombinedLight,
+    };
+    for (final entry in expected.entries) {
+      final row = tester.widget<ListTile>(find.byKey(ValueKey(entry.key)));
+      expect((row.leading! as AppIcon).color, entry.value);
+      expect((row.trailing! as AppIcon).color, entry.value);
+    }
   });
 
   testWidgets('opens the Hashtag shelf from Focus tools', (tester) async {
@@ -106,6 +219,186 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('focus-tool-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.text('Focus tools'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Focus tool shelves fit their content without empty sheet space',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await _pumpSettings(tester, FakeSettingsPlatform());
+      await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+      await tester.pumpAndSettle();
+
+      for (final key in [
+        'focus-tools-creator-shelf',
+        'focus-tools-hashtag-shelf',
+        'focus-tools-youtube-shelf',
+      ]) {
+        final entry = find.byKey(ValueKey(key));
+        await tester.ensureVisible(entry);
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+        );
+        if (scrollable.position.maxScrollExtent < 1) {
+          expect(
+            tester.getTopLeft(find.byType(FocusToolSheetHeader)).dy,
+            greaterThan(0.1 * 960),
+            reason: key,
+          );
+        }
+        await tester.tap(find.byKey(const ValueKey('focus-tool-sheet-close')));
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets('Focus pause sheets cap height and keep controls scrollable', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const sleepChannel = MethodChannel('com.heykakaa.rooko/sleep_routine_v1');
+    const limitChannel = MethodChannel(
+      'com.heykakaa.rooko/daily_count_limit_v1',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      sleepChannel,
+      (call) async => <String, Object?>{
+        'schedule': <String, Object?>{'enabled': false},
+        'disclosureAccepted': false,
+        'accessibilityEnabled': true,
+        'serviceOperational': true,
+        'status': 'disabled',
+        'targets': <String, Object?>{},
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      limitChannel,
+      (call) async => <String, Object?>{
+        'enabled': false,
+        'limit': 100,
+        'disclosureAccepted': false,
+        'trackingConsent': true,
+        'accessibilityEnabled': true,
+        'serviceOperational': true,
+        'total': 0,
+        'status': 'disabled',
+        'targets': <String, Object?>{},
+      },
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(sleepChannel, null);
+      messenger.setMockMethodCallHandler(limitChannel, null);
+    });
+    await _pumpSettings(tester, FakeSettingsPlatform());
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+    await tester.pumpAndSettle();
+
+    for (final key in [
+      'focus-tools-sleep-routine',
+      'focus-tools-daily-count-limit',
+    ]) {
+      final entry = find.byKey(ValueKey(key));
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: key);
+      final sheet = find.byType(BottomSheet);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+      );
+      final headerTop = tester.getTopLeft(find.byType(FocusToolSheetHeader)).dy;
+      expect(headerTop, greaterThanOrEqualTo(0), reason: key);
+      if (headerTop < 0.1 * 960) {
+        expect(
+          scrollable.position.maxScrollExtent,
+          greaterThan(0),
+          reason: key,
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('focus-tool-sheet-close')));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('Focus tool sheets scroll at 200% text on a short screen', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const sleepChannel = MethodChannel('com.heykakaa.rooko/sleep_routine_v1');
+    const limitChannel = MethodChannel(
+      'com.heykakaa.rooko/daily_count_limit_v1',
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      sleepChannel,
+      (call) async => <String, Object?>{
+        'schedule': <String, Object?>{'enabled': false},
+        'disclosureAccepted': false,
+        'accessibilityEnabled': true,
+        'serviceOperational': true,
+        'status': 'disabled',
+        'targets': <String, Object?>{},
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      limitChannel,
+      (call) async => <String, Object?>{
+        'enabled': false,
+        'limit': 100,
+        'disclosureAccepted': false,
+        'trackingConsent': true,
+        'accessibilityEnabled': true,
+        'serviceOperational': true,
+        'total': 0,
+        'status': 'disabled',
+        'targets': <String, Object?>{},
+      },
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(sleepChannel, null);
+      messenger.setMockMethodCallHandler(limitChannel, null);
+    });
+    await _pumpSettings(
+      tester,
+      FakeSettingsPlatform(),
+      viewSize: const Size(432, 640),
+      textScale: 2,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+    await tester.pumpAndSettle();
+
+    for (final key in [
+      'focus-tools-creator-shelf',
+      'focus-tools-hashtag-shelf',
+      'focus-tools-youtube-shelf',
+      'focus-tools-sleep-routine',
+      'focus-tools-daily-count-limit',
+    ]) {
+      final entry = find.byKey(ValueKey(key));
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: key);
+      final sheet = find.byType(BottomSheet);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0), reason: key);
+      await tester.drag(
+        find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
+        const Offset(0, -1000),
+      );
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0), reason: key);
+      await tester.tap(find.byKey(const ValueKey('focus-tool-sheet-close')));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets(
@@ -466,21 +759,29 @@ Future<void> _pumpSettings(
   Future<void> Function(Set<String>)? onSelectedAppIdsChanged,
   ValueChanged<AppAppearance>? onAppearanceChanged,
   Future<bool> Function(Uri)? launchPrivacyPolicy,
+  Size viewSize = const Size(432, 960),
+  double textScale = 1,
+  ThemeData? theme,
 }) async {
-  tester.view.physicalSize = const Size(432, 960);
+  tester.view.physicalSize = viewSize;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: SettingsScreen(
-          trackingPlatform: platform,
-          selectedAppIds: selectedAppIds,
-          onSelectedAppIdsChanged: onSelectedAppIdsChanged ?? (_) async {},
-          appearance: AppAppearance.system,
-          onAppearanceChanged: onAppearanceChanged ?? (_) {},
-          launchPrivacyPolicy: launchPrivacyPolicy,
+    MediaQuery(
+      data: MediaQueryData.fromView(tester.view)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: SettingsScreen(
+            trackingPlatform: platform,
+            selectedAppIds: selectedAppIds,
+            onSelectedAppIdsChanged: onSelectedAppIdsChanged ?? (_) async {},
+            appearance: AppAppearance.system,
+            onAppearanceChanged: onAppearanceChanged ?? (_) {},
+            launchPrivacyPolicy: launchPrivacyPolicy,
+          ),
         ),
       ),
     ),

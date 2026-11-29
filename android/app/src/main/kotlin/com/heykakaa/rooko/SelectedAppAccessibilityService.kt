@@ -112,6 +112,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     private var sleepRoutineOverlayUnavailable = false
     private var dailyCountLimitOverlayUnavailable = false
     private val dailyCountLimitStore by lazy { DailyCountLimitStore(applicationContext) }
+    private val proEntitlementStore by lazy { ProEntitlementStore(applicationContext) }
     private var dailyCountLimitState = DailyCountLimitState()
     private var sleepRoutineBoundaryAtMillis: Long? = null
     private var lastSleepRoutineRootScanAtMillis = 0L
@@ -150,6 +151,17 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     private var floatingCounterTotalLoadToken = 0L
     private var floatingCounterTotalLoadInFlight = false
     private var screenStateReceiverRegistered = false
+    private var packageChangeReceiverRegistered = false
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val changedPackage = intent?.data?.schemeSpecificPart ?: return
+            // An update sends REMOVED (replacing) then ADDED and REPLACED; act once on the end state.
+            if (intent.action == Intent.ACTION_PACKAGE_REMOVED &&
+                intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            ) return
+            onSupportedPackageChanged(changedPackage)
+        }
+    }
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -216,6 +228,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         instance = this
         serviceHealth.onServiceConnected()
         registerScreenStateReceiver()
+        registerPackageChangeReceiver()
         val preferences = trackingPreferences()
         floatingCounter = FloatingCounterOverlay(this) {
             trackingPreferences().edit().putBoolean(BUBBLE_ENABLED_KEY, false).apply()
@@ -238,8 +251,8 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         detectorVersionRegistry = DetectorVersionRegistry(this)
         verifiedDetectorRegistry = detectorVersionRegistry.readVerified()
         consentAcknowledged = preferences.getBoolean(CONSENT_ACKNOWLEDGED_KEY, false)
-        sleepRoutineState = sleepRoutineStore.load()
-        dailyCountLimitState = dailyCountLimitStore.load()
+        sleepRoutineState = ProFocusGate.sleepRoutine(sleepRoutineStore.load(), proEntitlementStore.isActive())
+        dailyCountLimitState = ProFocusGate.dailyCountLimit(dailyCountLimitStore.load(), proEntitlementStore.isActive())
         updateSelectedAppIds(
             preferences.getStringSet(SELECTED_APP_IDS_KEY, emptySet()) ?: emptySet(),
         )
@@ -551,6 +564,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         stopObservedFeedTime()
         unregisterScreenStateReceiver()
+        unregisterPackageChangeReceiver()
         hideFloatingCounterImmediately()
         hideSleepRoutinePauseOverlay()
         sleepRoutineForegroundPackage = null
@@ -879,6 +893,57 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             return snapshot.feedVisible && !snapshot.commentsVisible
         }
         return hasAllVisibleResourceIds(root, target.packageName, target.feedMarkerIds)
+    }
+
+    /**
+     * Instagram or YouTube was installed, updated, or removed. Monitored package names,
+     * detector profiles, and feed recognition were resolved for the previous install, so
+     * drop that state and resolve the current version again. Other packages are ignored
+     * and no package name is saved or logged.
+     */
+    private fun onSupportedPackageChanged(packageName: String) {
+        if (instance !== this) return
+        val app = SupportedAppsNative.all.firstOrNull { it.packageName == packageName } ?: return
+        val wasSelected = app.appId in selectedAppIds
+        recognizedFeedAppIds.remove(app.appId)
+        stopObservedFeedTime(app.appId)
+        clearActiveItem(app.appId)
+        hideFloatingCounterImmediately()
+        hideSleepRoutinePauseOverlay()
+        if (wasSelected) {
+            ProgressRepositoryProvider.get(this).invalidateDayVerification(
+                LocalDate.now().toString(),
+                "Selected app was installed, updated, or removed during the day",
+            )
+        }
+        updateSelectedAppIds(
+            trackingPreferences().getStringSet(SELECTED_APP_IDS_KEY, emptySet()).orEmpty(),
+        )
+        refreshSleepRoutineOverlay()
+    }
+
+    private fun registerPackageChangeReceiver() {
+        if (packageChangeReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        // System package broadcasts are still delivered to a not-exported receiver.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(packageChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(packageChangeReceiver, filter)
+        }
+        packageChangeReceiverRegistered = true
+    }
+
+    private fun unregisterPackageChangeReceiver() {
+        if (!packageChangeReceiverRegistered) return
+        runCatching { unregisterReceiver(packageChangeReceiver) }
+        packageChangeReceiverRegistered = false
     }
 
     private fun registerScreenStateReceiver() {
@@ -2350,7 +2415,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         val previousConsent = consentAcknowledged
         consentAcknowledged = preferences.getBoolean(CONSENT_ACKNOWLEDGED_KEY, false)
-        sleepRoutineState = sleepRoutineStore.load()
+        sleepRoutineState = ProFocusGate.sleepRoutine(sleepRoutineStore.load(), proEntitlementStore.isActive())
         if (previousSleepState != sleepRoutineState) {
             sleepRoutineOverlayUnavailable = false
         }
@@ -2387,7 +2452,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             installedVersion = ::installedVersion,
             registry = verifiedDetectorRegistry,
         )
-        val sleepState = sleepRoutineStore.load()
+        val sleepState = ProFocusGate.sleepRoutine(sleepRoutineStore.load(), proEntitlementStore.isActive())
         val sleepActivation = SleepRoutineActivationPolicy.resolve(
             selectedCountAppIds = selectedAppIds,
             trackingConsent = consentAcknowledged,
@@ -2687,8 +2752,8 @@ class SelectedAppAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshSleepRoutineOverlay() {
-        sleepRoutineState = sleepRoutineStore.load()
-        dailyCountLimitState = dailyCountLimitStore.load()
+        sleepRoutineState = ProFocusGate.sleepRoutine(sleepRoutineStore.load(), proEntitlementStore.isActive())
+        dailyCountLimitState = ProFocusGate.dailyCountLimit(dailyCountLimitStore.load(), proEntitlementStore.isActive())
         if (dailyCountLimitState.config.enabled && consentAcknowledged && selectedAppIds.isNotEmpty()) {
             ensureFloatingCounterTotalScope()
         }

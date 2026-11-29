@@ -46,6 +46,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
+  final GlobalKey<PopupMenuButtonState<AppAppearance>> _appearanceMenuKey =
+      GlobalKey<PopupMenuButtonState<AppAppearance>>();
   TrackingSnapshot? _snapshot;
   bool _statusUnavailable = false;
   bool _busy = false;
@@ -495,266 +497,302 @@ class _SettingsScreenState extends State<SettingsScreen>
     final bubbleEnabled = _snapshot?.bubbleEnabled == true;
     final overlayGranted = _snapshot?.overlayPermissionGranted == true;
     final accessActionLabel = _accessActionLabel(_snapshot);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.x4,
-        AppSpacing.x6,
-        AppSpacing.x4,
-        AppSpacing.x8,
+    return Theme(
+      data: Theme.of(context).copyWith(
+        splashFactory: NoSplash.splashFactory,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        hoverColor: Colors.transparent,
       ),
-      children: [
-        _SettingsGroup(
-          title: 'Tracking',
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              onTap: _openAppPicker,
-              leading: const _SettingsGlyph(icon: AppIcons.sourceApp),
-              title: Text('Apps', style: AppTypography.cardTitle),
-              subtitle: Text(
-                '$selectedCount selected',
-                style: AppTypography.supporting.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              trailing: IconButton(
-                key: const ValueKey('settings-apps-open'),
-                tooltip: 'Select apps',
-                onPressed: _openAppPicker,
-                icon: const AppIcon(
-                  icon: AppIcons.next,
-                  size: AppIconSizes.standard,
-                ),
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingsGlyph(icon: AppIcons.permission),
-              title: Text(
-                'Accessibility access',
-                style: AppTypography.cardTitle,
-              ),
-              subtitle: Text(
-                _accessStatus,
-                style: AppTypography.supporting.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              trailing: MediaQuery.textScalerOf(context).scale(1) > 1.5
-                  ? IconButton(
-                      tooltip: accessActionLabel,
-                      onPressed: _busy ? null : _openAccessibilitySettings,
-                      icon: const AppIcon(icon: AppIcons.accessSettings),
-                    )
-                  : TextButton(
-                      onPressed: _busy ? null : _openAccessibilitySettings,
-                      child: Text(accessActionLabel),
-                    ),
-            ),
-          ],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.x4,
+          AppSpacing.x6,
+          AppSpacing.x4,
+          AppSpacing.x8,
         ),
-        const SizedBox(height: AppSpacing.x4),
-        _SettingsGroup(
-          title: 'Tools',
-          children: [
-            ListTile(
-              key: const ValueKey('settings-focus-tools'),
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
-              title: Text('Focus tools', style: AppTypography.cardTitle),
-              subtitle: Text(
-                '5 tools',
-                style: AppTypography.supporting.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              trailing: IconButton(
-                key: const ValueKey('settings-focus-tools-open'),
-                tooltip: 'Open Focus tools',
-                onPressed: _openFocusTools,
-                icon: const AppIcon(
-                  icon: AppIcons.next,
-                  semanticLabel: 'Open Focus tools',
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        _SettingsGroup(
-          title: 'Preferences',
-          children: [
-            SwitchListTile.adaptive(
-              key: const ValueKey('floating-counter-toggle'),
-              contentPadding: EdgeInsets.zero,
-              title: Text('Floating counter', style: AppTypography.cardTitle),
-              subtitle: Text(
-                !bubbleEnabled
-                    ? 'Off'
-                    : overlayGranted
-                    ? 'Overlay access on'
-                    : 'Overlay access needed',
-                style: AppTypography.supporting.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              value: bubbleEnabled,
-              onChanged: _snapshot == null || _busy
-                  ? null
-                  : _setFloatingCounter,
-            ),
-            if (bubbleEnabled && !overlayGranted)
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: _busy ? null : _openOverlaySettings,
-                  child: const Text('Review overlay access'),
-                ),
-              ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingsGlyph(icon: AppIcons.appearance),
-              title: Text('Appearance', style: AppTypography.cardTitle),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _appearanceLabel(widget.appearance),
-                    style: AppTypography.cardTitle,
+        children: [
+          _SettingsGroup(
+            title: 'Tracking',
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                onTap: _openAppPicker,
+                leading: const _SettingsGlyph(icon: AppIcons.sourceApp),
+                title: Text('Apps', style: AppTypography.cardTitle),
+                subtitle: Text(
+                  '$selectedCount selected',
+                  style: AppTypography.supporting.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                  const SizedBox(width: AppSpacing.x1),
-                  PopupMenuButton<AppAppearance>(
-                    key: const ValueKey('appearance-selector'),
-                    tooltip: 'Select appearance',
-                    color: colors.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadii.sheet),
-                      side: BorderSide(color: colors.outline),
+                ),
+                trailing: SizedBox(
+                  key: const ValueKey('settings-apps-open'),
+                  width: 48,
+                  height: 48,
+                  child: const Center(
+                    child: AppIcon(
+                      icon: AppIcons.next,
+                      size: AppIconSizes.standard,
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    onSelected: widget.onAppearanceChanged,
-                    itemBuilder: (context) => [
-                      for (final value in AppAppearance.values)
-                        PopupMenuItem<AppAppearance>(
-                          value: value,
-                          height: 60,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.x3,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(child: Text(_appearanceLabel(value))),
-                              if (value == widget.appearance) ...[
-                                const SizedBox(width: AppSpacing.x3),
-                                AppIcon(
-                                  icon: AppIcons.check,
-                                  size: AppIconSizes.small,
-                                  color: colors.onSurface,
-                                ),
-                              ],
-                            ],
-                          ),
+                  ),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const _SettingsGlyph(icon: AppIcons.permission),
+                onTap: _busy ? null : _openAccessibilitySettings,
+                title: Text(
+                  'Accessibility access',
+                  style: AppTypography.cardTitle,
+                ),
+                subtitle: Text(
+                  _accessStatus,
+                  style: AppTypography.supporting.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                trailing: MediaQuery.textScalerOf(context).scale(1) > 1.5
+                    ? IconButton(
+                        tooltip: accessActionLabel,
+                        onPressed: _busy ? null : _openAccessibilitySettings,
+                        style: IconButton.styleFrom(
+                          overlayColor: Colors.transparent,
                         ),
-                    ],
-                    child: SizedBox(
-                      key: const ValueKey('appearance-open-button'),
-                      width: 48,
-                      height: 48,
-                      child: Center(
-                        child: RotatedBox(
-                          quarterTurns: 1,
-                          child: AppIcon(
-                            icon: AppIcons.next,
-                            size: AppIconSizes.standard,
-                            color: colors.onSurfaceVariant,
+                        icon: const AppIcon(icon: AppIcons.accessSettings),
+                      )
+                    : TextButton(
+                        onPressed: _busy ? null : _openAccessibilitySettings,
+                        style: TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
+                        ),
+                        child: Text(accessActionLabel),
+                      ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          _SettingsGroup(
+            title: 'Tools',
+            children: [
+              ListTile(
+                key: const ValueKey('settings-focus-tools'),
+                contentPadding: EdgeInsets.zero,
+                leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
+                onTap: _openFocusTools,
+                title: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.x2,
+                  children: [
+                    Text('Focus tools', style: AppTypography.cardTitle),
+                    AppIcon(
+                      key: const ValueKey('settings-focus-tools-pro-crown'),
+                      icon: AppIcons.crown,
+                      semanticLabel: 'Rooko Pro',
+                      size: AppIconSizes.small,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.proGoldDark
+                          : AppColors.proGoldLight,
+                    ),
+                  ],
+                ),
+                subtitle: Text(
+                  '5 tools',
+                  style: AppTypography.supporting.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                trailing: SizedBox(
+                  key: const ValueKey('settings-focus-tools-open'),
+                  width: 48,
+                  height: 48,
+                  child: const Center(child: AppIcon(icon: AppIcons.next)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          _SettingsGroup(
+            title: 'Preferences',
+            children: [
+              SwitchListTile.adaptive(
+                key: const ValueKey('floating-counter-toggle'),
+                contentPadding: EdgeInsets.zero,
+                title: Text('Floating counter', style: AppTypography.cardTitle),
+                subtitle: Text(
+                  !bubbleEnabled
+                      ? 'Off'
+                      : overlayGranted
+                      ? 'Overlay access on'
+                      : 'Overlay access needed',
+                  style: AppTypography.supporting.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                value: bubbleEnabled,
+                onChanged: _snapshot == null || _busy
+                    ? null
+                    : _setFloatingCounter,
+              ),
+              if (bubbleEnabled && !overlayGranted)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: _busy ? null : _openOverlaySettings,
+                    child: const Text('Review overlay access'),
+                  ),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const _SettingsGlyph(icon: AppIcons.appearance),
+                title: Text('Appearance', style: AppTypography.cardTitle),
+                onTap: () => _appearanceMenuKey.currentState?.showButtonMenu(),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _appearanceLabel(widget.appearance),
+                      style: AppTypography.cardTitle,
+                    ),
+                    const SizedBox(width: AppSpacing.x1),
+                    KeyedSubtree(
+                      key: const ValueKey('appearance-selector'),
+                      child: PopupMenuButton<AppAppearance>(
+                        key: _appearanceMenuKey,
+                        tooltip: 'Select appearance',
+                        color: colors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.sheet),
+                          side: BorderSide(color: colors.outline),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        onSelected: widget.onAppearanceChanged,
+                        itemBuilder: (context) => [
+                          for (final value in AppAppearance.values)
+                            PopupMenuItem<AppAppearance>(
+                              value: value,
+                              height: 60,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.x3,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(_appearanceLabel(value)),
+                                  ),
+                                  if (value == widget.appearance) ...[
+                                    const SizedBox(width: AppSpacing.x3),
+                                    AppIcon(
+                                      icon: AppIcons.check,
+                                      size: AppIconSizes.small,
+                                      color: colors.onSurface,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
+                        child: SizedBox(
+                          key: const ValueKey('appearance-open-button'),
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: RotatedBox(
+                              quarterTurns: 1,
+                              child: AppIcon(
+                                icon: AppIcons.next,
+                                size: AppIconSizes.standard,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         ),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          _SettingsGroup(
+            title: 'Support',
+            children: [
+              _SettingsActionTile(
+                icon: AppIcons.notification,
+                title: "What's New",
+                onTap: _showWhatsNew,
+              ),
+              _SettingsActionTile(
+                icon: AppIcons.help,
+                title: 'Help & Feedback',
+                onTap: _showHelpAndFeedback,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          Card(
+            color: colors.surfaceContainer,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadii.card)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.x4),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    child: Image.asset(
+                      'assets/rook/rook-app-logo-transparent.png',
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.x4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Rooko', style: AppTypography.sectionTitle),
+                        Text(
+                          'Short-form feed awareness',
+                          style: AppTypography.supporting.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          'Version ${_snapshot?.appVersion.isNotEmpty == true ? _snapshot!.appVersion : 'Unavailable'}',
+                          style: AppTypography.supporting.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        _SettingsGroup(
-          title: 'Support',
-          children: [
-            _SettingsActionTile(
-              icon: AppIcons.notification,
-              title: "What's New",
-              onTap: _showWhatsNew,
-            ),
-            _SettingsActionTile(
-              icon: AppIcons.help,
-              title: 'Help & Feedback',
-              onTap: _showHelpAndFeedback,
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        Card(
-          color: colors.surfaceContainer,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(AppRadii.card)),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.x4),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                  child: Image.asset(
-                    'assets/rook/rook-app-logo-transparent.png',
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
+          const SizedBox(height: AppSpacing.x4),
+          _SettingsGroup(
+            title: 'About',
+            children: [
+              Semantics(
+                link: true,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const _SettingsGlyph(icon: AppIcons.privacy),
+                  title: Text('Privacy Policy', style: AppTypography.cardTitle),
+                  trailing: const AppIcon(icon: AppIcons.next),
+                  onTap: _openPrivacyPolicy,
                 ),
-                const SizedBox(width: AppSpacing.x4),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Rooko', style: AppTypography.sectionTitle),
-                      Text(
-                        'Short-form feed awareness',
-                        style: AppTypography.supporting.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        'Version ${_snapshot?.appVersion.isNotEmpty == true ? _snapshot!.appVersion : 'Unavailable'}',
-                        style: AppTypography.supporting.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.x4),
-        _SettingsGroup(
-          title: 'About',
-          children: [
-            Semantics(
-              link: true,
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const _SettingsGlyph(icon: AppIcons.privacy),
-                title: Text('Privacy Policy', style: AppTypography.cardTitle),
-                trailing: const AppIcon(icon: AppIcons.next),
-                onTap: _openPrivacyPolicy,
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -845,10 +883,10 @@ class _SettingsActionTile extends StatelessWidget {
           _SettingsGlyph(icon: icon),
           const SizedBox(width: AppSpacing.x4),
           Expanded(child: Text(title, style: AppTypography.cardTitle)),
-          IconButton(
-            tooltip: 'Open $title',
-            onPressed: onTap,
-            icon: const AppIcon(icon: AppIcons.next),
+          const SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(child: AppIcon(icon: AppIcons.next)),
           ),
         ],
       ),

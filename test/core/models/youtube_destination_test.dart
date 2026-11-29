@@ -58,14 +58,55 @@ void main() {
       }
     });
 
-    test('rejects malformed and deceptive destination URLs', () {
+    test('accepts common shared link shapes', () {
+      const video = 'https://www.youtube.com/watch?v=Abcdef_1234';
       for (final value in [
         'http://youtube.com/watch?v=Abcdef_1234',
+        'http://youtu.be/Abcdef_1234',
+        'https://youtube.com/watch?v=Abcdef_1234#t=30',
+        'https://youtu.be/Abcdef_1234?t=30#details',
+        'https://www.youtube.com/live/Abcdef_1234?si=share',
+        'https://www.youtube.com/embed/Abcdef_1234',
+      ]) {
+        final parsed = YoutubeDestination.parse(value);
+        expect(parsed.url, video, reason: value);
+        expect(parsed.kind, YoutubeDestinationKind.video, reason: value);
+      }
+      expect(
+        YoutubeDestination.parse(
+          'https://m.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123&index=2',
+        ).url,
+        'https://www.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123',
+      );
+    });
+
+    test('explains that YouTube Music links are unsupported', () {
+      expect(
+        () => YoutubeDestination.parse(
+          'https://music.youtube.com/watch?v=Abcdef_1234',
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('YouTube Music'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects malformed and deceptive destination URLs', () {
+      for (final value in [
+        'ftp://youtube.com/watch?v=Abcdef_1234',
+        'http://youtube.com:8080/watch?v=Abcdef_1234',
+        'https://youtube.com/live/short',
+        'https://youtube.com/embed/Abcdef_1234/extra',
+        'https://youtube.com/watch?v=Abcdef_1234&list=',
+        'https://youtube.com/watch?v=Abcdef_1234&list=a&list=b',
         'https://youtube.com.evil.test/watch?v=Abcdef_1234',
         'https://youtube.com@evil.test/watch?v=Abcdef_1234',
         'https://user:pass@youtube.com/watch?v=Abcdef_1234',
         'https://youtube.com:8443/watch?v=Abcdef_1234',
-        'https://youtube.com/watch?v=Abcdef_1234#details',
         'https://youtube.com/watch?v=short',
         'https://youtube.com/watch?v=Abcdef_1234&v=OtherID_1234',
         'https://youtube.com/playlist?list=',

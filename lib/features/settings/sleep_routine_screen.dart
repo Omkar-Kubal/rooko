@@ -5,6 +5,7 @@ import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/platform/sleep_routine_platform.dart';
+import 'focus_tool_accent.dart';
 import 'focus_tool_sheet_header.dart';
 
 class SleepRoutineScreen extends StatefulWidget {
@@ -432,6 +433,7 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
         snapshot?.schedule.enabled == true &&
         snapshot?.status == SleepRoutineStatus.cancelledTonight;
     return ListView(
+      shrinkWrap: widget.inBottomSheet,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.x6,
         AppSpacing.x2,
@@ -462,7 +464,7 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
           ),
         ],
         const SizedBox(height: AppSpacing.x6),
-        _sectionLabel('Pause feeds from', colors),
+        _sectionLabel('Pause feeds from'),
         const SizedBox(height: AppSpacing.x1),
         _targetTile(
           'instagram',
@@ -475,7 +477,7 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
           'assets/supported-app-icons/youtube-shorts.png',
         ),
         const SizedBox(height: AppSpacing.x4),
-        _sectionLabel('Days', colors),
+        _sectionLabel('Days'),
         const SizedBox(height: AppSpacing.x3),
         Row(
           children: [
@@ -486,7 +488,7 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
           ],
         ),
         const SizedBox(height: AppSpacing.x6),
-        _sectionLabel('Time', colors),
+        _sectionLabel('Time'),
         const SizedBox(height: AppSpacing.x3),
         Row(
           children: [
@@ -526,8 +528,11 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
           height: 52,
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: colors.onSurface,
-              foregroundColor: colors.surface,
+              backgroundColor: FocusToolAccentStyle.text(
+                context,
+                FocusToolAccent.combined,
+              ),
+              foregroundColor: FocusToolAccentStyle.onAccent(context),
               disabledBackgroundColor: colors.onSurface.withValues(alpha: 0.38),
               shape: const StadiumBorder(),
               textStyle: AppTypography.button,
@@ -538,7 +543,7 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
                     dimension: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: colors.surface,
+                      color: FocusToolAccentStyle.onAccent(context),
                     ),
                   )
                 : const Text('Save changes'),
@@ -553,10 +558,10 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
       ? AppColors.accentDark
       : AppColors.dividerLight;
 
-  Widget _sectionLabel(String title, ColorScheme colors) => Text(
+  Widget _sectionLabel(String title) => Text(
     title.toUpperCase(),
     style: AppTypography.supporting.copyWith(
-      color: colors.onSurfaceVariant,
+      color: FocusToolAccentStyle.text(context, FocusToolAccent.combined),
       fontWeight: FontWeight.w600,
     ),
   );
@@ -604,7 +609,10 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
                 height: 56 / 48,
                 color: canceled || !enabled
                     ? colors.onSurfaceVariant
-                    : colors.onSurface,
+                    : FocusToolAccentStyle.text(
+                        context,
+                        FocusToolAccent.combined,
+                      ),
                 decoration: canceled ? TextDecoration.lineThrough : null,
                 decorationThickness: 2,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -643,7 +651,15 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Schedule on', style: AppTypography.cardTitle),
+                  Text(
+                    'Schedule on',
+                    style: AppTypography.cardTitle.copyWith(
+                      color: FocusToolAccentStyle.text(
+                        context,
+                        FocusToolAccent.combined,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     canceled
@@ -717,7 +733,17 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
         fit: BoxFit.contain,
         excludeFromSemantics: true,
       ),
-      title: Text(title, style: AppTypography.cardTitle),
+      title: Text(
+        title,
+        style: AppTypography.cardTitle.copyWith(
+          color: FocusToolAccentStyle.text(
+            context,
+            appId == 'instagram'
+                ? FocusToolAccent.instagram
+                : FocusToolAccent.youtube,
+          ),
+        ),
+      ),
       subtitle: note == null
           ? null
           : Text(
@@ -757,7 +783,10 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
           Text(
             _formatMinute(minute),
             style: AppTypography.pageTitle.copyWith(
-              color: colors.onSurface,
+              color: FocusToolAccentStyle.text(
+                context,
+                FocusToolAccent.combined,
+              ),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -802,9 +831,10 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final body = _loading
-        ? const Center(child: CircularProgressIndicator())
+        ? const Center(heightFactor: 1, child: CircularProgressIndicator())
         : _error != null && _snapshot == null
         ? Center(
+            heightFactor: 1,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.x4),
               child: Column(
@@ -824,9 +854,13 @@ class _SleepRoutineScreenState extends State<SleepRoutineScreen>
         color: colors.surface,
         child: SafeArea(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const FocusToolSheetHeader(title: 'Sleep routine'),
-              Expanded(child: body),
+              const FocusToolSheetHeader(
+                title: 'Sleep routine',
+                accent: FocusToolAccent.combined,
+              ),
+              Flexible(fit: FlexFit.loose, child: body),
             ],
           ),
         ),

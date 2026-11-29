@@ -66,6 +66,47 @@ class DailyCountLimitTest {
     }
 
     @Test
+    fun `unblock survives westward travel but not a clock moved far back`() {
+        val state = DailyCountLimitState(DailyCountLimitConfig(true, 10), true, today)
+        assertEquals(DailyCountLimitDecision.Unblocked,
+            DailyCountLimitEvaluator.evaluate(state, 10, today.minusDays(1)))
+        assertEquals(DailyCountLimitDecision.Reached,
+            DailyCountLimitEvaluator.evaluate(state, 10, today.minusDays(2)))
+        assertEquals(DailyCountLimitDecision.Reached,
+            DailyCountLimitEvaluator.evaluate(state, 10, today.plusDays(1)))
+    }
+
+    @Test
+    fun `corrupt limit keeps consent and unblocked date but turns the limit off`() {
+        context.getSharedPreferences(DailyCountLimitStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", true).putInt("limit", 105)
+            .putBoolean("disclosure_accepted", true)
+            .putString("unblocked_date", today.toString()).commit()
+        val state = DailyCountLimitStore(context).load()
+        assertFalse(state.config.enabled)
+        assertEquals(100, state.config.limit)
+        assertTrue(state.disclosureAccepted)
+        assertEquals(today, state.unblockedDate)
+    }
+
+    @Test
+    fun `corrupt unblocked date and wrong value types drop only that field`() {
+        context.getSharedPreferences(DailyCountLimitStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", true).putInt("limit", 50)
+            .putBoolean("disclosure_accepted", true)
+            .putString("unblocked_date", "not-a-date").commit()
+        val state = DailyCountLimitStore(context).load()
+        assertEquals(DailyCountLimitConfig(true, 50), state.config)
+        assertEquals(null, state.unblockedDate)
+
+        context.getSharedPreferences(DailyCountLimitStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .edit().putString("limit", "50").commit()
+        val typed = DailyCountLimitStore(context).load()
+        assertFalse(typed.config.enabled)
+        assertTrue(typed.disclosureAccepted)
+    }
+
+    @Test
     fun `store starts off and consent is separate from tracking and sleep`() {
         val store = DailyCountLimitStore(context)
         val state = store.load()

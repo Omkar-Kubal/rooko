@@ -42,7 +42,7 @@ void main() {
     }
   });
 
-  test('every shared UI palette color is achromatic', () {
+  test('every neutral shared UI palette color is achromatic', () {
     final colors = <Color>[
       AppColors.canvasLight,
       AppColors.canvasDark,
@@ -78,6 +78,53 @@ void main() {
     }
   });
 
+  test('Focus tool accent text and actions meet AA contrast', () {
+    for (final theme in [AppTheme.light, AppTheme.dark, AppTheme.amoledBlack]) {
+      final dark = theme.brightness == Brightness.dark;
+      final accents = dark
+          ? const [
+              AppColors.instagramPurpleDark,
+              AppColors.instagramPinkDark,
+              AppColors.instagramOrangeDark,
+              AppColors.youtubeRedDark,
+              AppColors.focusCombinedDark,
+            ]
+          : const [
+              AppColors.instagramPurpleLight,
+              AppColors.instagramPinkLight,
+              AppColors.instagramOrangeLight,
+              AppColors.youtubeRedLight,
+              AppColors.focusCombinedLight,
+            ];
+      for (final accent in accents) {
+        expect(
+          _contrast(accent, theme.colorScheme.surface),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrast(accent, theme.colorScheme.surfaceContainer),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          _contrast(accent, dark ? AppColors.ink : AppColors.textOnDark),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    }
+  });
+
+  test('Pro crown gold meets AA contrast on Settings cards', () {
+    for (final theme in [AppTheme.light, AppTheme.dark, AppTheme.amoledBlack]) {
+      final gold = theme.brightness == Brightness.dark
+          ? AppColors.proGoldDark
+          : AppColors.proGoldLight;
+      expect(
+        _contrast(gold, theme.colorScheme.surfaceContainer),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+  });
+
   test('CSS preview tokens mirror the Dart palette', () {
     final css = File('web/global.css').readAsStringSync().toLowerCase();
     final roles = {
@@ -94,6 +141,18 @@ void main() {
       '--color-surface-dark-secondary': AppColors.surfaceDarkSecondary,
       '--color-accent-light': AppColors.accentLight,
       '--color-accent-dark': AppColors.accentDark,
+      '--color-instagram-purple-light': AppColors.instagramPurpleLight,
+      '--color-instagram-pink-light': AppColors.instagramPinkLight,
+      '--color-instagram-orange-light': AppColors.instagramOrangeLight,
+      '--color-instagram-purple-dark': AppColors.instagramPurpleDark,
+      '--color-instagram-pink-dark': AppColors.instagramPinkDark,
+      '--color-instagram-orange-dark': AppColors.instagramOrangeDark,
+      '--color-youtube-red-light': AppColors.youtubeRedLight,
+      '--color-youtube-red-dark': AppColors.youtubeRedDark,
+      '--color-focus-combined-light': AppColors.focusCombinedLight,
+      '--color-focus-combined-dark': AppColors.focusCombinedDark,
+      '--color-pro-gold-light': AppColors.proGoldLight,
+      '--color-pro-gold-dark': AppColors.proGoldDark,
       '--color-outline-light': AppColors.outlineLight,
       '--color-outline-dark': AppColors.outlineDark,
       '--color-divider-light': AppColors.dividerLight,

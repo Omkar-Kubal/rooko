@@ -56,6 +56,22 @@ class MainActivity : FlutterActivity() {
         SelectedAppAccessibilityService.hideFloatingCounter()
     }
 
+    /** Flutter reconciles Rooko Pro with Google Play and mirrors the result here. */
+    private fun handleProMethod(call: MethodCall, result: MethodChannel.Result) {
+        val store = ProEntitlementStore(applicationContext)
+        when (call.method) {
+            "getEntitlement" -> result.success(store.isActive())
+            "setEntitlement" -> {
+                val active = call.argument<Boolean>("active") == true
+                if (store.setActive(active)) {
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                }
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         trackingChannel = MethodChannel(
@@ -73,6 +89,8 @@ class MainActivity : FlutterActivity() {
             DAILY_COUNT_LIMIT_CHANNEL,
         )
         dailyCountLimitChannel.setMethodCallHandler(::handleDailyCountLimitMethod)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PRO_CHANNEL)
+            .setMethodCallHandler(::handleProMethod)
     }
 
     private fun handleDailyCountLimitMethod(call: MethodCall, result: MethodChannel.Result) {
@@ -899,6 +917,7 @@ class MainActivity : FlutterActivity() {
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
         private const val SLEEP_ROUTINE_CHANNEL = "com.heykakaa.rooko/sleep_routine_v1"
         private const val DAILY_COUNT_LIMIT_CHANNEL = "com.heykakaa.rooko/daily_count_limit_v1"
+        private const val PRO_CHANNEL = "com.heykakaa.rooko/pro_v1"
         private const val OPEN_DAILY_COUNT_LIMIT_EXTRA = "open_daily_count_limit"
         const val ITEM_IDENTITY_SALT_KEY = "item_identity_salt"
         const val PROGRESS_SCHEMA_VERSION = 1

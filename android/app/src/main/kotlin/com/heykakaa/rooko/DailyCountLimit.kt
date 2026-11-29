@@ -42,10 +42,21 @@ internal object DailyCountLimitEvaluator {
     ): DailyCountLimitDecision = when {
         !state.config.enabled -> DailyCountLimitDecision.Off
         !state.disclosureAccepted || total == null || total < 0 -> DailyCountLimitDecision.Unavailable
-        state.unblockedDate == today -> DailyCountLimitDecision.Unblocked
+        isUnblocked(state.unblockedDate, today) -> DailyCountLimitDecision.Unblocked
         total >= state.config.limit -> DailyCountLimitDecision.Reached
         else -> DailyCountLimitDecision.Below(state.config.limit - total)
     }
+
+    /**
+     * An unblock lasts through its saved local date. A device date up to one day earlier
+     * (westward travel after unblocking) keeps it; an unblock date further ahead is ignored
+     * so a clock moved far back cannot extend it.
+     */
+    fun isUnblocked(unblockedDate: LocalDate?, today: LocalDate): Boolean =
+        unblockedDate != null && !today.isAfter(unblockedDate) &&
+            !today.plusDays(MAX_UNBLOCK_LEAD_DAYS).isBefore(unblockedDate)
+
+    private const val MAX_UNBLOCK_LEAD_DAYS = 1L
 }
 
 /** Authorizes limit-purpose feed checks without borrowing Sleep Routine consent or schedule. */

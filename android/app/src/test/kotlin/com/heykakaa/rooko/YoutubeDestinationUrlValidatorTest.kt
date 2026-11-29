@@ -79,14 +79,46 @@ class YoutubeDestinationUrlValidatorTest {
     }
 
     @Test
-    fun rejectsUnsafeOrMalformedUrls() {
+    fun acceptsCommonSharedLinkShapes() {
+        val video = "https://www.youtube.com/watch?v=Abcdef_1234"
         listOf(
             "http://youtube.com/watch?v=Abcdef_1234",
+            "http://youtu.be/Abcdef_1234",
+            "https://youtube.com/watch?v=Abcdef_1234#t=30",
+            "https://youtu.be/Abcdef_1234?t=30#details",
+            "https://www.youtube.com/live/Abcdef_1234?si=share",
+            "https://www.youtube.com/embed/Abcdef_1234",
+        ).forEach { url ->
+            assertEquals(url, video, YoutubeDestinationUrlValidator.canonicalize(url))
+        }
+        assertEquals(
+            "https://www.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123",
+            YoutubeDestinationUrlValidator.canonicalize(
+                "https://m.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123&index=2",
+            ),
+        )
+        assertEquals(
+            "https://www.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123",
+            YoutubeDestinationUrlValidator.canonicalize(
+                "https://www.youtube.com/watch?v=Abcdef_1234&list=PL_abc-123",
+            ),
+        )
+    }
+
+    @Test
+    fun rejectsUnsafeOrMalformedUrls() {
+        listOf(
+            "ftp://youtube.com/watch?v=Abcdef_1234",
+            "http://youtube.com:8080/watch?v=Abcdef_1234",
+            "https://music.youtube.com/watch?v=Abcdef_1234",
+            "https://youtube.com/live/short",
+            "https://youtube.com/embed/Abcdef_1234/extra",
+            "https://youtube.com/watch?v=Abcdef_1234&list=",
+            "https://youtube.com/watch?v=Abcdef_1234&list=a&list=b",
             "https://youtube.com.evil.test/watch?v=Abcdef_1234",
             "https://youtube.com@evil.test/watch?v=Abcdef_1234",
             "https://user:pass@youtube.com/watch?v=Abcdef_1234",
             "https://youtube.com:8443/watch?v=Abcdef_1234",
-            "https://youtube.com/watch?v=Abcdef_1234#details",
             "https://youtube.com/watch?v=short",
             "https://youtube.com/watch?v=Abcdef_1234&v=OtherID_1234",
             "https://youtube.com/playlist?list=",

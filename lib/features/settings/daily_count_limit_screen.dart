@@ -5,6 +5,7 @@ import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/platform/daily_count_limit_platform.dart';
+import 'focus_tool_accent.dart';
 import 'focus_tool_sheet_header.dart';
 
 class DailyCountLimitScreen extends StatefulWidget {
@@ -293,8 +294,11 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
       : AppColors.dividerLight;
 
   ButtonStyle _primaryPill(ColorScheme colors) => FilledButton.styleFrom(
-    backgroundColor: colors.onSurface,
-    foregroundColor: colors.surface,
+    backgroundColor: FocusToolAccentStyle.text(
+      context,
+      FocusToolAccent.combined,
+    ),
+    foregroundColor: FocusToolAccentStyle.onAccent(context),
     disabledBackgroundColor: colors.onSurface.withValues(alpha: 0.38),
     minimumSize: const Size.fromHeight(52),
     shape: const StadiumBorder(),
@@ -309,10 +313,10 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
     textStyle: AppTypography.button,
   );
 
-  Widget _sectionLabel(String title, ColorScheme colors) => Text(
+  Widget _sectionLabel(String title) => Text(
     title.toUpperCase(),
     style: AppTypography.supporting.copyWith(
-      color: colors.onSurfaceVariant,
+      color: FocusToolAccentStyle.text(context, FocusToolAccent.combined),
       fontWeight: FontWeight.w600,
       letterSpacing: 1.2,
     ),
@@ -329,13 +333,25 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIcon(icon: icon, size: 16, color: colors.onSurface),
+            AppIcon(
+              icon: icon,
+              size: 16,
+              color: FocusToolAccentStyle.text(
+                context,
+                FocusToolAccent.combined,
+              ),
+            ),
             const SizedBox(width: AppSpacing.x2),
             Flexible(
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: AppTypography.button.copyWith(color: colors.onSurface),
+                style: AppTypography.button.copyWith(
+                  color: FocusToolAccentStyle.text(
+                    context,
+                    FocusToolAccent.combined,
+                  ),
+                ),
               ),
             ),
           ],
@@ -354,7 +370,7 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
         ? (Theme.of(context).brightness == Brightness.dark
               ? AppColors.outlineDark
               : AppColors.outlineLight)
-        : colors.onSurface;
+        : FocusToolAccentStyle.text(context, FocusToolAccent.combined);
     return Column(
       children: [
         if (paused) ...[
@@ -382,7 +398,12 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                     fontSize: 72,
                     height: 80 / 72,
                     letterSpacing: -1,
-                    color: colors.onSurface,
+                    color: total == null
+                        ? colors.onSurfaceVariant
+                        : FocusToolAccentStyle.text(
+                            context,
+                            FocusToolAccent.combined,
+                          ),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -391,7 +412,15 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                   '/ $limit',
                   style: AppTypography.pageTitle.copyWith(
                     fontWeight: FontWeight.w500,
-                    color: colors.onSurfaceVariant,
+                    color:
+                        status == DailyCountLimitStatus.below ||
+                            status == DailyCountLimitStatus.reached ||
+                            status == DailyCountLimitStatus.unblocked
+                        ? FocusToolAccentStyle.text(
+                            context,
+                            FocusToolAccent.combined,
+                          )
+                        : colors.onSurfaceVariant,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -472,7 +501,15 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Limit on', style: AppTypography.cardTitle),
+                    Text(
+                      'Limit on',
+                      style: AppTypography.cardTitle.copyWith(
+                        color: FocusToolAccentStyle.text(
+                          context,
+                          FocusToolAccent.combined,
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       'Pauses only recognized feeds',
@@ -541,7 +578,10 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                     style: AppTypography.pageTitle.copyWith(
                       fontSize: AppTypeScale.xLarge,
                       height: 34 / 28,
-                      color: colors.onSurface,
+                      color: FocusToolAccentStyle.text(
+                        context,
+                        FocusToolAccent.combined,
+                      ),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -571,6 +611,7 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
     ColorScheme colors,
     String title,
     String asset,
+    FocusToolAccent accent,
     DailyCountLimitTarget target,
   ) {
     final note = !target.installed
@@ -597,7 +638,12 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppTypography.cardTitle),
+                  Text(
+                    title,
+                    style: AppTypography.cardTitle.copyWith(
+                      color: FocusToolAccentStyle.text(context, accent),
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     note,
@@ -615,7 +661,7 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                 child: Text(
                   '${target.count}',
                   style: AppTypography.body.copyWith(
-                    color: colors.onSurfaceVariant,
+                    color: FocusToolAccentStyle.text(context, accent),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -645,6 +691,7 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
           colors,
           'Instagram Reels',
           'assets/supported-app-icons/instagram.png',
+          FocusToolAccent.instagram,
           targets['instagram']!,
         ),
       if (targets['youtube']?.selected == true)
@@ -652,6 +699,7 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
           colors,
           'YouTube Shorts',
           'assets/supported-app-icons/youtube-shorts.png',
+          FocusToolAccent.youtube,
           targets['youtube']!,
         ),
     ];
@@ -665,10 +713,16 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
       color: colors.surface,
       child: SafeArea(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const FocusToolSheetHeader(title: 'Daily count limit'),
-            Expanded(
+            const FocusToolSheetHeader(
+              title: 'Daily count limit',
+              accent: FocusToolAccent.combined,
+            ),
+            Flexible(
+              fit: FlexFit.loose,
               child: ListView(
+                shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.x6,
                   AppSpacing.x2,
@@ -712,12 +766,12 @@ class _DailyCountLimitScreenState extends State<DailyCountLimitScreen>
                     ),
                   ],
                   const SizedBox(height: AppSpacing.x6),
-                  _sectionLabel('Daily limit', colors),
+                  _sectionLabel('Daily limit'),
                   const SizedBox(height: AppSpacing.x3),
                   _limitStepper(colors, snapshot),
                   if (rows.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.x6),
-                    _sectionLabel('Pauses feeds in', colors),
+                    _sectionLabel('Pauses feeds in'),
                     const SizedBox(height: AppSpacing.x1),
                     ...rows,
                   ],

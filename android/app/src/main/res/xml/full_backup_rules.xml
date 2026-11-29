@@ -2,4 +2,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="rooko_sleep_routine.xml" />
     <exclude domain="sharedpref" path="rooko_daily_count_limit.xml" />
+    <exclude domain="sharedpref" path="rooko_pro.xml" />
 </full-backup-content>
