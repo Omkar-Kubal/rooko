@@ -5,9 +5,12 @@ import 'package:rooko/core/design_system/app_theme.dart';
 import 'package:rooko/core/design_system/app_icons.dart';
 import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
+import 'package:rooko/core/pro/pro_auto_paywall.dart';
 import 'package:rooko/features/today/today_home_screen.dart';
 import 'package:rooko/features/today/welcome_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/fake_pro_billing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -607,6 +610,107 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+  group('automatic Rooko Pro paywall', () {
+    test(
+      'policy shows first, then every 8 days, never on a backward clock',
+      () {
+        final now = DateTime(2026, 11, 29, 12);
+        expect(ProAutoPaywallPolicy.isDue(now: now, lastShown: null), isTrue);
+        expect(
+          ProAutoPaywallPolicy.isDue(
+            now: now,
+            lastShown: now.subtract(const Duration(days: 7, hours: 23)),
+          ),
+          isFalse,
+        );
+        expect(
+          ProAutoPaywallPolicy.isDue(
+            now: now,
+            lastShown: now.subtract(const Duration(days: 8)),
+          ),
+          isTrue,
+        );
+        expect(
+          ProAutoPaywallPolicy.isDue(
+            now: now,
+            lastShown: now.add(const Duration(days: 1)),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    Future<void> pumpLocked(WidgetTester tester, {bool active = false}) async {
+      tester.view
+        ..physicalSize = const Size(1080, 2400)
+        ..devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: TodayHomeScreen(
+            trackingPlatform: FakeTodayTrackingPlatform(),
+            pro: testProController(
+              billing: FakeProBillingService(owned: active),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens after the new-user welcome and Close returns to Today', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'rooko_home_welcome_pending': true,
+      });
+      await pumpLocked(tester);
+      expect(find.byKey(const ValueKey('new-user-welcome')), findsOneWidget);
+      expect(find.text('Unlock Focus tools'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('welcome-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock Focus tools'), findsOneWidget);
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getInt('rooko_pro_auto_paywall_last_shown_ms'),
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('pro-paywall-close')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock Focus tools'), findsNothing);
+      expect(find.text('Today'), findsOneWidget);
+    });
+
+    testWidgets('stays hidden within 8 days and for Pro users', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'rooko_pro_auto_paywall_last_shown_ms': DateTime.now()
+            .subtract(const Duration(days: 3))
+            .millisecondsSinceEpoch,
+      });
+      await pumpLocked(tester);
+      expect(find.text('Unlock Focus tools'), findsNothing);
+
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpLocked(tester, active: true);
+      expect(find.text('Unlock Focus tools'), findsNothing);
+    });
+
+    testWidgets('opens again on Today after 8 days without Pro', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'rooko_pro_auto_paywall_last_shown_ms': DateTime.now()
+            .subtract(const Duration(days: 9))
+            .millisecondsSinceEpoch,
+      });
+      await pumpLocked(tester);
+      expect(find.text('Unlock Focus tools'), findsOneWidget);
+    });
   });
 }
 

@@ -1,5 +1,11 @@
 # Rooko project progress
 
+## Automatic Rooko Pro paywall (2026-11-29)
+
+- User confirmed the interpretation. Without Pro, the full-screen paywall opens once on Today right after a new user closes the first-run welcome. After that it opens when Today is visible and resumed, only if at least 8 days have passed since its last automatic show. Close returns to Today. It never shows to Pro users, while the welcome is pending or open, over another route, or on Progress or Settings. A device clock moved backwards never triggers it. Only the last show time is stored (`rooko_pro_auto_paywall_last_shown_ms`).
+- Code: `lib/core/pro/pro_auto_paywall.dart` (policy and store), plus hooks in `today_home_screen.dart` (after the welcome, on load, and on resume). Docs: SRS FR-080, PRD §6, AGENTS.md, context.md.
+- Verification: analyzer shows only the 3 existing Rive infos. Flutter 268/268, including 4 new tests (policy, after-welcome show and Close, hidden within 8 days and with Pro, shown after 8 days). On OPPO CPH2565 (an existing user with no stored show time), the paywall opened automatically on launch; Close returned to Today, and going home and reopening did not show it again. The new-user after-welcome path was checked by widget test only.
+
 ## Rooko Pro launch prices (2026-11-29)
 
 - User approved: India ₹49 monthly, ₹299 yearly, ₹599 lifetime. Outside India $2.99, $14.99, $34.99 (USD base). 7-day free trial on yearly only. Recorded in PRD §6/§8, SRS release decisions, `context.md`, and the [pricing note](docs/strategy/2026-11-29-rooko-pro-pricing.md), which has competitor evidence (including brainrot-style apps such as BrainPal at ₹99/mo or ₹999/yr) and sources.

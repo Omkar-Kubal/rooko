@@ -11,7 +11,10 @@ import '../../core/design_system/app_typography.dart';
 import '../../core/models/supported_app.dart';
 import '../../core/platform/tracking_consent_dialog.dart';
 import '../../core/platform/tracking_platform.dart';
+import '../../core/pro/pro_auto_paywall.dart';
+import '../../core/pro/pro_controller.dart';
 import '../progress/progress_screen.dart';
+import '../settings/rooko_pro_paywall.dart';
 import '../settings/settings_screen.dart';
 import 'rook_mascot.dart';
 import 'rook_state.dart';
@@ -25,11 +28,17 @@ class TodayHomeScreen extends StatefulWidget {
     this.trackingPlatform = const MethodChannelTrackingPlatform(),
     this.appearance = AppAppearance.system,
     this.onAppearanceChanged,
+    this.pro,
+    this.autoPaywallStore = const SharedPreferencesProAutoPaywallStore(),
   });
 
   final TrackingPlatform trackingPlatform;
   final AppAppearance appearance;
   final ValueChanged<AppAppearance>? onAppearanceChanged;
+
+  /// Rooko Pro state; defaults to the shared controller.
+  final ProController? pro;
+  final ProAutoPaywallStore autoPaywallStore;
 
   @override
   State<TodayHomeScreen> createState() => _TodayHomeScreenState();
@@ -46,6 +55,7 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
   bool _homeWelcomePending = false;
   bool _welcomeSheetScheduled = false;
   bool _welcomeSheetOpen = false;
+  bool _autoPaywallChecking = false;
   TrackingSnapshot? _trackingSnapshot;
   bool _trackingUnavailable = false;
   int _lastHandledFeedExitAtMillis = 0;
@@ -95,6 +105,40 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
       _refreshTracking();
       _scheduleWelcomeSheet();
       unawaited(_consumePendingDailyCountLimitOpen());
+      unawaited(_maybeShowAutoPaywall());
+    }
+  }
+
+  /// Opens the Rooko Pro paywall automatically (SRS FR-080): once after the
+  /// first-run welcome, then at most every 8 days on Today while Pro is not
+  /// active. Close always returns to Today.
+  Future<void> _maybeShowAutoPaywall() async {
+    if (_autoPaywallChecking || _homeWelcomePending || _welcomeSheetOpen) {
+      return;
+    }
+    _autoPaywallChecking = true;
+    try {
+      final pro = widget.pro ?? ProController.shared;
+      await pro.load();
+      if (!mounted || pro.active || _destination != _HomeDestination.today) {
+        return;
+      }
+      final route = ModalRoute.of(context);
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if ((route != null && !route.isCurrent) ||
+          (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
+        return;
+      }
+      final now = DateTime.now();
+      final lastShown = await widget.autoPaywallStore.lastShown();
+      if (!ProAutoPaywallPolicy.isDue(now: now, lastShown: lastShown)) return;
+      await widget.autoPaywallStore.markShown(now);
+      if (!mounted) return;
+      await showRookoProPaywall(context, pro: pro);
+    } catch (_) {
+      // Today stays usable if the paywall cannot be checked or shown.
+    } finally {
+      _autoPaywallChecking = false;
     }
   }
 
@@ -142,6 +186,7 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
             preferences.getBool('rooko_home_welcome_pending') ?? false;
       });
       _scheduleWelcomeSheet();
+      unawaited(_maybeShowAutoPaywall());
     } catch (_) {
       // Keep Today usable if local settings cannot be read.
     }
@@ -375,6 +420,9 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
         // Keep the note pending if the route could not be presented.
       } finally {
         _welcomeSheetOpen = false;
+      }
+      if (mounted && !_homeWelcomePending) {
+        unawaited(_maybeShowAutoPaywall());
       }
     });
   }
