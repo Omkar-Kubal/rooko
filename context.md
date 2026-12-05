@@ -1,5 +1,10 @@
 # Rooko project context
 
+## RevenueCat billing (2026-12-05)
+
+- User chose RevenueCat for server-side purchase verification. RevenueCat project "Rooko" (`6312d333`) has the Play Store app `com.heykakaa.rooko`, products `rooko_pro:monthly`, `rooko_pro:yearly` (backwards compatible, so Play promo codes can target it) and `rooko_pro_lifetime`, entitlement `pro`, and current offering `default` ($rc_annual, $rc_monthly, $rc_lifetime). The app uses `RevenueCatProBillingService` when built with `--dart-define=REVENUECAT_ANDROID_API_KEY=goog_...`; otherwise it falls back to `InAppPurchaseProBillingService`. Restore calls RevenueCat restore.
+- Still needed: the Play service account credentials JSON in RevenueCat (uploaded by the user), the Play products themselves, and the public SDK key passed at build time.
+
 ## Onboarding Pro showcase direction (2026-11-30)
 
 - The user wants four distinct pre-permission mobile-frame video previews, one each for Creator shelf, Hashtag shelf, YouTube shelf, and Sleep routine + Daily count limit together. Each clip should use the current first onboarding screen's centered phone-preview format while showing feature-specific UI. Place Rook art at the top; use the sleeping pose for Sleep Routine. Use real public screen captures for MrBeast's Instagram profile, Instagram hashtag results, and the user's public YouTube channel and Short. The combined clip shows the scheduled Rook pause before the separate daily count reaching 200, keeping Sleep Routine's “Cancel tonight” control on the Sleep Routine surface. The older counter-preview draft and static card gallery are superseded. The four videos are bundled as silent onboarding previews after the Rook shield bridge and before privacy explanation; they can be continued or skipped, use static posters for reduced motion, and pause in the background. They remain illustrative and do not initiate billing, tool configuration, tracking consent, or Android permissions.

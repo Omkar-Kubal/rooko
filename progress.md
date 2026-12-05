@@ -1,5 +1,12 @@
 # Rooko project progress
 
+## RevenueCat setup (2026-12-05)
+
+- Dashboard (user logged in to the in-app browser): created project Rooko (`6312d333`, category Productivity), Play Store app `com.heykakaa.rooko`, products `rooko_pro:monthly`, `rooko_pro:yearly` (backwards compatible), `rooko_pro_lifetime`, entitlement `pro` with all three attached, and current offering `default` with Annual, Monthly, Lifetime packages. Service account credentials are not uploaded; RevenueCat shows store status "Could not check" until they are.
+- App: added `purchases_flutter 11.0.6` and `lib/core/pro/revenuecat_pro_billing_service.dart` behind the existing `ProBillingService`. `ProController.shared` uses it only when `REVENUECAT_ANDROID_API_KEY` is defined; Restore now calls `restoreOwnership` (RevenueCat restore). RevenueCat log level is warn; no user ID or attributes are set.
+- Docs: AGENTS.md billing and privacy rule, SRS FR-079, PRD §6 entitlement, `context.md`.
+- Verification: analyzer shows only the 3 known Rive infos; new plan-selection tests 3/3. Full suite 261 passed, 10 failed, all in `test/features/onboarding/app_flow_screen_test.dart`. The same file also fails on committed `f760993` without this change, so the failures come from the Pro showcase onboarding commit (`cc4e20e`), whose widget tests were never run. Not tested on device: no RevenueCat key build, no Play products yet.
+
 ## Release prep follow-up (2026-12-05)
 
 - Docs: stale "no production profiles / unavailable for counting" lines in `context.md`, PRD §8 and the SRS release decisions now say counting runs on the automatic estimated counter (consent only, release builds included) and that the user manually tested it on 4 devices. The registry still has no validated profiles and expires 2026-12-12; that does not affect the estimated counter.

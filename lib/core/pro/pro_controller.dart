@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pro_billing_service.dart';
 import 'pro_products.dart';
+import 'revenuecat_pro_billing_service.dart';
 
 /// Purchase results the paywall reacts to.
 enum ProPurchaseOutcome { purchased, pending, cancelled, error }
@@ -95,7 +96,9 @@ class ProController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// App-wide instance. Tests replace it before use.
   static ProController shared = ProController(
-    billing: InAppPurchaseProBillingService(),
+    billing: revenueCatAndroidApiKey.isEmpty
+        ? InAppPurchaseProBillingService()
+        : RevenueCatProBillingService(),
     testUnlock: isProTestingOverrideEnabled(
       isReleaseMode: kReleaseMode,
       configured: const bool.fromEnvironment('ROOKO_TEST_PRO_UNLOCK'),
@@ -199,7 +202,10 @@ class ProController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Re-queries Google Play. Returns whether Pro is active afterwards.
   Future<bool> restore() async {
-    await reconcile();
+    await load();
+    if (_testUnlock) return _active;
+    final ownership = await _billing.restoreOwnership();
+    await _serialize(() => _applyOwnership(ownership));
     return _active;
   }
 

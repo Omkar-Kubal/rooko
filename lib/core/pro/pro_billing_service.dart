@@ -89,6 +89,10 @@ abstract interface class ProBillingService {
   /// Starts the Google Play purchase sheet. Throws when it cannot start.
   Future<void> buy(ProPlanId plan);
   Future<ProOwnershipSnapshot> queryOwnership();
+
+  /// Like [queryOwnership], but also recovers purchases made under another
+  /// install. Used by the paywall's Restore action.
+  Future<ProOwnershipSnapshot> restoreOwnership();
   Future<void> completePurchase(ProPurchaseEvent event);
 }
 
@@ -197,6 +201,9 @@ class InAppPurchaseProBillingService implements ProBillingService {
       );
     }
   }
+
+  @override
+  Future<ProOwnershipSnapshot> restoreOwnership() => queryOwnership();
 
   @override
   Future<void> completePurchase(ProPurchaseEvent event) async {

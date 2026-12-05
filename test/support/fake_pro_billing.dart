@@ -51,6 +51,9 @@ class FakeProBillingService implements ProBillingService {
       ], queryError: queryError);
 
   @override
+  Future<ProOwnershipSnapshot> restoreOwnership() => queryOwnership();
+
+  @override
   Future<void> completePurchase(ProPurchaseEvent event) async => completed++;
 
   void emit(
