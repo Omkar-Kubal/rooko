@@ -6,6 +6,7 @@ import 'package:rooko/core/models/progress.dart';
 import 'package:rooko/core/platform/tracking_platform.dart';
 import 'package:rooko/features/onboarding/app_flow_screen.dart';
 import 'package:rooko/features/onboarding/onboarding_screens.dart';
+import 'package:rooko/features/onboarding/onboarding_pro_showcase_screen.dart';
 import 'package:rooko/features/onboarding/onboarding_question_screen.dart';
 import 'package:rooko/features/onboarding/onboarding_story_screen.dart';
 import 'package:rooko/features/onboarding/rook_intro_screen.dart';
@@ -104,6 +105,11 @@ void main() {
       find.text('A clear count, with your content left alone.'),
       findsOneWidget,
     );
+    for (var slide = 0; slide < 4; slide++) {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingProShowcaseScreen), findsOneWidget);
+    }
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('rook-privacy-bridge')), findsOneWidget);
@@ -1215,6 +1221,9 @@ Future<void> _advanceStory(WidgetTester tester) async {
   }
   expect(find.byKey(const ValueKey('rook-privacy-bridge')), findsOneWidget);
   await tester.tap(find.text('Continue').last);
+  await tester.pumpAndSettle();
+  expect(find.byType(OnboardingProShowcaseScreen), findsOneWidget);
+  await tester.tap(find.text('Skip'));
   await tester.pumpAndSettle();
 }
 

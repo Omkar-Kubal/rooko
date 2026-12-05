@@ -1,5 +1,17 @@
 # Rooko project progress
 
+## Full test-plan execution (2026-12-05) — in progress
+
+- Running the test-only A–H plan on the connected OPPO CPH2565 / Android 15. Evidence and per-check outcomes will be recorded in `docs/qa/2026-12-05-codex-full-test/README.md`; no app code or product documents are in scope.
+
+## ASO, prices, promo, signing, tests (2026-12-05)
+
+- Onboarding tests: the 10 `app_flow_screen_test.dart` failures came from the Pro showcase pages. Helpers now skip the showcase, and the Back test expects the 4 showcase pages before the shield bridge. Full Flutter suite 271/271.
+- ASO (user direction: sell the Pro Focus tools): title "Rooko: Quit Scrolling & Focus" (29/30), short description 80/80, full description 3,038/4,000, now leading with Daily count limit, Sleep routine, and shelves.
+- Prices (user decision): India ₹49 / ₹129 / ₹199, USD $3.99 / $9.99 / $19.99 (monthly / yearly / lifetime); 1-month free trial on yearly; promo code `KAKAA`, 60 days free on yearly, no practical limit, 3 months from launch. Pricing note, PRD §6/§8, SRS, `context.md`, and `rooko-plan.md` updated. The app needs no change (trial length comes from Play).
+- Release signing: `build.gradle.kts` reads `android/key.properties`; the keystore itself must be created by the user (password stays with them).
+- RevenueCat public SDK key stored in git-ignored `dart_defines.json`; template `dart_defines.example.json`.
+
 ## RevenueCat setup (2026-12-05)
 
 - Dashboard (user logged in to the in-app browser): created project Rooko (`6312d333`, category Productivity), Play Store app `com.heykakaa.rooko`, products `rooko_pro:monthly`, `rooko_pro:yearly` (backwards compatible), `rooko_pro_lifetime`, entitlement `pro` with all three attached, and current offering `default` with Annual, Monthly, Lifetime packages. Service account credentials are not uploaded; RevenueCat shows store status "Could not check" until they are.

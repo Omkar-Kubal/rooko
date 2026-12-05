@@ -6,6 +6,7 @@ import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -25,6 +26,12 @@ val detectorRegistryUrl = providers.gradleProperty("rookoDetectorRegistryUrl")
 val detectorRegistryPublicKey = providers.gradleProperty("rookoDetectorRegistryPublicKey")
     .orElse("")
     .get()
+
+// Upload key for Play, read from android/key.properties (git-ignored).
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
 
 android {
     namespace = "com.heykakaa.rooko"
@@ -59,11 +66,23 @@ android {
         )
     }
 
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without key.properties, local release builds use the debug key;
+            // Play rejects those, so upload only bundles built with the upload key.
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
         }
     }
 }

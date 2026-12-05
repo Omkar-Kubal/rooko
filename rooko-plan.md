@@ -21,7 +21,7 @@ Nothing gets announced before the app is actually live.
 | Counting | AccessibilityService (`scroll_accessibility_service`) plus a signed remote detector registry. The registry URL comes from Gradle property `rookoDetectorRegistryUrl`, the public key from `DETECTOR_REGISTRY_PUBLIC_KEY_BASE64`. |
 | Counter status | **Works, per the user (2026-12-05): manually tested on 4 devices.** Counting runs on the automatic estimated counter (consent only, release builds included). The registry has no validated profiles; docs updated 2026-12-05. |
 | Permissions | `INTERNET`, `SYSTEM_ALERT_WINDOW` (floating counter), Accessibility service |
-| Pro | `rooko_pro` (base plans `monthly` ₹49, `yearly` ₹299 with a 7-day trial) and `rooko_pro_lifetime` ₹599. See `docs/strategy/2026-11-29-rooko-pro-pricing.md`. |
+| Pro | `rooko_pro` (base plans `monthly` ₹49, `yearly` ₹129 with a 1-month trial) and `rooko_pro_lifetime` ₹199; USD $3.99 / $9.99 / $19.99 (revised 2026-12-05). See `docs/strategy/2026-11-29-rooko-pro-pricing.md`. |
 | Analytics | `firebase_analytics`, `firebase_crashlytics` |
 | Release signing | **Not set up.** `android/app/build.gradle.kts` signs `release` with the debug key (`signingConfig = signingConfigs.getByName("debug")`). |
 | Privacy policy | `https://sites.google.com/view/rooko/home` (hard-coded in the app) |
@@ -78,7 +78,7 @@ The estimated counter runs in release builds after consent. Run acceptance on `-
 ### Step 3: Release signing and build (M3)
 
 1. Create an upload keystore if Rooko doesn't have one. **Back it up in two places off this PC.** Losing it blocks updates unless you reset the upload key through Play support.
-2. Add `android/key.properties` (git-ignored), and a `release` signing config in `android/app/build.gradle.kts` that reads it. Remove the debug signing line from `release`.
+2. Done 2026-12-05: `android/app/build.gradle.kts` signs `release` from `android/key.properties` (git-ignored; keys `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) and falls back to the debug key only when that file is missing. RevenueCat key: `--dart-define-from-file=dart_defines.json` (git-ignored; template `dart_defines.example.json`).
 3. Check R8/minify keeps the AccessibilityService, BuildConfig fields and Billing classes. Do a release smoke test after step 4.
 4. Build:
    ```powershell
@@ -114,9 +114,9 @@ The estimated counter runs in release builds after consent. Run acceptance on `-
    - News: no. Government: no.
    - Health apps declaration if asked. Rooko is self-monitoring, not medical.
 7. **Monetization:**
-   - Create `rooko_pro` with base plans `monthly` and `yearly`, and the 7-day free-trial offer on `yearly` only.
+   - Create `rooko_pro` with base plans `monthly` and `yearly`, and the 1-month free-trial offer on `yearly` only. Mark `yearly` backwards compatible.
    - Create `rooko_pro_lifetime`.
-   - Set India prices by hand: ₹49, ₹299, ₹599. Use USD base $2.99 / $14.99 / $34.99. Lower prices by purchasing power for price-sensitive markets, per the pricing doc.
+   - Set India prices by hand: ₹49, ₹129, ₹199. Use USD base $3.99 / $9.99 / $19.99. Lower prices by purchasing power for price-sensitive markets, per the pricing doc.
    - Turn on grace period and account hold for `rooko_pro`.
 8. **Follower promo code (needs your decision):** this adds an offer to the approved launch plan ("launch with three things only").
    - Play promo codes either give a one-time product free or give free time on a subscription. They don't give a percentage discount.
@@ -205,5 +205,5 @@ Made by the user on 2026-12-05:
 
 Still open:
 
-1. **Follower promo code:** type (free subscription days or free lifetime), number of days, number of codes, start and end dates, and the code name.
-2. **Prices and trial length:** the user asked for new prices and a one-month trial instead of 7 days (pending approval).
+1. Optional: a wheel of several codes (for example KAKAA30/60/90) revealed outside the app.
+2. Decided 2026-12-05: prices ₹49 / ₹129 / ₹199 and $3.99 / $9.99 / $19.99, 1-month yearly trial, promo code `KAKAA` (60 days, yearly, 3 months, no practical limit). See the pricing note.

@@ -83,3 +83,6 @@ app.*.map.json
 /assets.zip
 /screenshots.zip
 /screenshots/
+
+# RevenueCat public SDK key for builds (--dart-define-from-file=dart_defines.json).
+/dart_defines.json
