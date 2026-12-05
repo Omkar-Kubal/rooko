@@ -1,5 +1,16 @@
 # Rooko project progress
 
+## Release prep follow-up (2026-12-05)
+
+- Docs: stale "no production profiles / unavailable for counting" lines in `context.md`, PRD §8 and the SRS release decisions now say counting runs on the automatic estimated counter (consent only, release builds included) and that the user manually tested it on 4 devices. The registry still has no validated profiles and expires 2026-12-12; that does not affect the estimated counter.
+- Decisions recorded in `rooko-plan.md` §7: launch after the Sync Spend listing (today or tomorrow), all countries, category Productivity, RevenueCat for purchase verification. Open: promo code details, new prices, one-month trial.
+- Listing: Play title "Rooko: Reels & Shorts Counter" (29/30), new short description (70/80), full description 3,951/4,000. Icon candidate: `web/icons/Icon-512.png`.
+- Privacy policy: the live page (embed) still says "Last updated: November 19, 2026" and predates Rooko Pro. The local source `docs/privacy-policy-google-sites.html` is now dated December 5, 2026, with a Rooko Pro purchases section (Play Billing, RevenueCat) and local Pro flags. Publish it to Google Sites only after RevenueCat ships.
+- Release bundle: not ready. No upload keystore or `key.properties`; release still signs with the debug key.
+- Codex test plan: [docs/qa/2026-12-05-codex-full-test-plan/README.md](docs/qa/2026-12-05-codex-full-test-plan/README.md).
+- Committed on branch `release/rooko-1.0.0` (`cc4e20e`, `e6141a8`). `assets.zip`, `screenshots.zip`, `screenshots/` and `android/.tmp/` are now git-ignored.
+- RevenueCat: dashboard login requested in the in-app browser; no code changes yet.
+
 ## Release-readiness audit and 1.0.0 notes (2026-12-05)
 
 - Version stays `1.0.0+1`: no build has been uploaded to Play (`pubspec.yaml` has never changed). Bump the versionCode for every later upload, including internal-track re-uploads.
