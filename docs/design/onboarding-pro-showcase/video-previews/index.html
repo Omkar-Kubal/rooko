@@ -1,0 +1,1183 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"variant","type":"string","label":"Feature motion style","default":"creator"},
+    {"id":"name","type":"string","label":"Preview filename","default":"creator-shelf-preview"},
+    {"id":"headline","type":"string","label":"Headline","default":"Find your saved creators again."},
+    {"id":"subtitle","type":"string","label":"Supporting line","default":"Tap a saved profile to open its Instagram page."},
+    {"id":"footnote","type":"string","label":"Preview note","default":"Illustrative preview · Saved profile shortcuts."},
+    {"id":"rookSrc","type":"string","label":"Rook pose","default":"assets/rook/rook-ready.png"},
+    {"id":"rookAltSrc","type":"string","label":"Rook pose for transition","default":"assets/rook/rook-sleeping.png"},
+    {"id":"appOneSrc","type":"string","label":"First app icon","default":"assets/supported-app-icons/instagram.png"},
+    {"id":"appTwoSrc","type":"string","label":"Second app icon","default":"assets/supported-app-icons/youtube-shorts.png"},
+    {"id":"accent","type":"color","label":"Feature accent","default":"#EAA0D0"}
+  ]'
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=540,height=1200" />
+    <title>Rooko Pro feature previews</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Google Sans";
+        src: url("assets/fonts/GoogleSans-Regular.ttf") format("truetype");
+        font-weight: 400;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "Google Sans";
+        src: url("assets/fonts/GoogleSans-Medium.ttf") format("truetype");
+        font-weight: 500 700;
+        font-display: block;
+      }
+
+      :root {
+        --accent: #eaa0d0;
+        --ink: #f7f7f7;
+        --support: #c7c7c7;
+        --sheet: #171717;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 540px;
+        height: 1200px;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+        color: var(--ink);
+        font-family: "Google Sans", Arial, sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 540px;
+        height: 1200px;
+        overflow: hidden;
+        background: #000;
+      }
+      .clip {
+        position: absolute;
+      }
+
+      /* Match the existing onboarding preview page's black mobile canvas. */
+      .status-bar {
+        position: absolute;
+        inset: 24px 38px auto;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #ededed;
+        font-size: 16px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+      }
+      .status-right {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .status-signal {
+        width: 16px;
+        height: 12px;
+        border-left: 2px solid #e5e5e5;
+        border-right: 2px solid #e5e5e5;
+        border-radius: 2px;
+        opacity: 0.9;
+      }
+      .status-wifi {
+        width: 16px;
+        height: 12px;
+        border-top: 2px solid #e5e5e5;
+        border-radius: 50% 50% 0 0;
+        transform: translateY(2px);
+        opacity: 0.9;
+      }
+      .battery {
+        position: relative;
+        width: 23px;
+        height: 11px;
+        border: 1.5px solid #e5e5e5;
+        border-radius: 3px;
+      }
+      .battery::before {
+        content: "";
+        position: absolute;
+        inset: 2px 3px 2px 2px;
+        border-radius: 1px;
+        background: #e5e5e5;
+      }
+      .battery::after {
+        content: "";
+        position: absolute;
+        right: -4px;
+        top: 2px;
+        width: 2px;
+        height: 5px;
+        border-radius: 0 2px 2px 0;
+        background: #e5e5e5;
+      }
+
+      #rook-holder {
+        left: 21px;
+        top: 69px;
+        width: 48px;
+        height: 48px;
+        z-index: 5;
+      }
+      #pro-chip {
+        position: absolute;
+        right: 23px;
+        top: 75px;
+        z-index: 5;
+        padding: 5px 9px 4px;
+        border: 1px solid #806c3b;
+        border-radius: 12px;
+        background: #17140d;
+        color: #e2c773;
+        font-size: 14px;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+      #rook-motion,
+      #title-motion,
+      #subtitle-motion,
+      #phone-motion,
+      #apps-motion,
+      #footnote-motion,
+      #button-motion {
+        width: 100%;
+        height: 100%;
+      }
+      .rook-pose {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #rook-sleeping {
+        opacity: 0;
+      }
+
+      #title {
+        left: 34px;
+        top: 145px;
+        width: 472px;
+        height: 39px;
+        z-index: 4;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        color: #f7f7f7;
+        font-size: 30px;
+        line-height: 1.12;
+        letter-spacing: -0.035em;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #subtitle {
+        left: 34px;
+        top: 185px;
+        width: 472px;
+        height: 50px;
+        z-index: 4;
+        text-align: center;
+      }
+      #subtitle p {
+        margin: 0;
+        color: #c4c4c4;
+        font-size: 17px;
+        line-height: 1.28;
+        font-weight: 400;
+      }
+
+      #phone {
+        left: 124px;
+        top: 284px;
+        width: 292px;
+        height: 572px;
+        z-index: 2;
+      }
+      .variant-sleep-limit #phone {
+        left: 132.5px;
+        width: 275px;
+      }
+      #phone-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        padding: 3px;
+        overflow: hidden;
+        border: 2px solid #e7e7e7;
+        border-radius: 40px;
+        background: #111;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 28px rgba(0, 0, 0, 0.52);
+      }
+      #phone-screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 34px;
+        background: #121212;
+      }
+      .screen-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center bottom;
+      }
+      #screen-alt {
+        opacity: 0;
+      }
+
+      /* Feature-specific mini journeys replace the repeated static sheet. */
+      .feature-demo .screen-image,
+      .feature-demo .sample-replacement,
+      .feature-demo .feature-outline,
+      .feature-demo .preview-pill,
+      .feature-demo #tag-a,
+      .feature-demo #tag-b,
+      .feature-demo #youtube-tile {
+        display: none !important;
+      }
+      #feature-scenes {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        overflow: hidden;
+        background: #141414;
+        color: #f4f4f4;
+      }
+      .journey {
+        display: none;
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: #141414;
+        color: #f4f4f4;
+        font-family: "Google Sans", Arial, sans-serif;
+      }
+      .variant-creator .creator-journey,
+      .variant-hashtag .hashtag-journey,
+      .variant-youtube .youtube-journey,
+      .variant-sleep-limit .sleep-journey {
+        display: block;
+      }
+      .scene-page {
+        position: absolute;
+        inset: 0;
+        padding: 12px 11px;
+        overflow: hidden;
+        background: #141414;
+        opacity: 0;
+        transform: none;
+      }
+      .real-screen-capture {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: top center;
+        transform-origin: 50% 35%;
+      }
+      .variant-creator #creator-library,
+      .variant-hashtag #hashtag-library,
+      .variant-youtube #youtube-library,
+      .variant-sleep-limit #sleep-settings {
+        opacity: 1;
+      }
+      .variant-creator #creator-profile,
+      .variant-hashtag #hashtag-results,
+      .variant-youtube #youtube-channel,
+      .variant-youtube #youtube-watch {
+        opacity: 0;
+      }
+      .variant-sleep-limit #limit-settings,
+      .variant-sleep-limit #pause-screen {
+        opacity: 0;
+      }
+      .phone-toolbar {
+        display: flex;
+        align-items: center;
+        height: 26px;
+        gap: 8px;
+        border-bottom: 1px solid #2b2b2b;
+        color: #f3f3f3;
+        font-size: 14px;
+      }
+      .phone-toolbar strong {
+        flex: 1;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .toolbar-back {
+        width: 14px;
+        color: #dedede;
+        font-size: 21px;
+        line-height: 1;
+      }
+      .toolbar-action {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #252525;
+        color: var(--accent);
+        font-size: 15px;
+        line-height: 19px;
+        text-align: center;
+      }
+      .scene-kicker {
+        margin: 10px 1px 8px;
+        color: #a7a7a7;
+        font-size: 8px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .scene-title {
+        margin: 9px 1px 3px;
+        color: #f2f2f2;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .scene-subtitle {
+        margin: 0 1px 10px;
+        color: #aaa;
+        font-size: 14px;
+        line-height: 1.35;
+      }
+      .creator-list-clip,
+      .tag-list-clip,
+      .youtube-list-clip {
+        position: relative;
+        height: 365px;
+        overflow: hidden;
+      }
+      .creator-list-items,
+      .tag-list-items,
+      .youtube-list-items {
+        position: relative;
+      }
+      .creator-row {
+        display: flex;
+        align-items: center;
+        min-height: 63px;
+        padding: 7px 5px;
+        gap: 8px;
+        border-bottom: 1px solid #292929;
+        border-radius: 10px;
+      }
+      .creator-row.selected {
+        border: 1px solid color-mix(in srgb, var(--accent) 78%, transparent);
+        background: color-mix(in srgb, var(--accent) 11%, #171717);
+      }
+      .creator-avatar {
+        display: flex;
+        flex: 0 0 34px;
+        width: 34px;
+        height: 34px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(255,255,255,.18);
+        border-radius: 50%;
+        background: var(--avatar-fill, linear-gradient(135deg,#b87ca6,#594566));
+        color: #fff;
+        font-size: 9px;
+        font-weight: 600;
+      }
+      .row-copy { flex: 1; min-width: 0; }
+      .row-copy strong {
+        display: block;
+        overflow: hidden;
+        color: #f1f1f1;
+        font-size: 14px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row-copy span {
+        display: block;
+        margin-top: 3px;
+        color: #aaa;
+        font-size: 8px;
+        line-height: 1.2;
+      }
+      .row-chevron { color: #777; font-size: 17px; }
+      .creator-toast {
+        position: absolute;
+        right: 12px;
+        bottom: 22px;
+        left: 12px;
+        padding: 8px 10px;
+        border: 1px solid #3a3a3a;
+        border-radius: 9px;
+        background: #242424;
+        color: #e7e7e7;
+        font-size: 14px;
+        text-align: center;
+        opacity: 0;
+      }
+      .hashtag-row {
+        display: flex;
+        align-items: center;
+        min-height: 68px;
+        padding: 8px 6px;
+        border-bottom: 1px solid #292929;
+        gap: 9px;
+      }
+      .hashtag-row.selected {
+        border: 1px solid color-mix(in srgb, var(--accent) 78%, transparent);
+        background: color-mix(in srgb, var(--accent) 11%, #171717);
+      }
+      .hashtag-mark {
+        display: flex;
+        width: 34px;
+        height: 34px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: #271b29;
+        color: var(--accent);
+        font-size: 18px;
+      }
+      .hashtag-row strong {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .hashtag-row span {
+        display: block;
+        margin-top: 3px;
+        color: #999;
+        font-size: 8px;
+      }
+      .destination-row {
+        display: flex;
+        align-items: center;
+        min-height: 71px;
+        padding: 8px 5px;
+        border-bottom: 1px solid #292929;
+        gap: 8px;
+      }
+      .destination-thumb {
+        position: relative;
+        display: flex;
+        flex: 0 0 58px;
+        width: 58px;
+        height: 42px;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-radius: 7px;
+        background: var(--thumb-fill);
+      }
+      .destination-thumb::after {
+        content: "";
+        position: absolute;
+        top: 14px;
+        left: 24px;
+        width: 0;
+        height: 0;
+        border-top: 7px solid transparent;
+        border-bottom: 7px solid transparent;
+        border-left: 11px solid rgba(255,255,255,.9);
+      }
+      .destination-image {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .destination-thumb.playlist::after,
+      .destination-thumb.channel::after,
+      .destination-thumb.search::after { display: none; }
+      .destination-type {
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        padding: 2px 4px;
+        border-radius: 4px;
+        background: rgba(0,0,0,.6);
+        color: #fff;
+        font-size: 6px;
+        text-transform: uppercase;
+      }
+      .destination-copy { flex: 1; min-width: 0; }
+      .destination-copy strong {
+        display: block;
+        overflow: hidden;
+        font-size: 14px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .destination-copy span {
+        display: block;
+        margin-top: 3px;
+        color: #999;
+        font-size: 7px;
+      }
+      .sleep-time-card,
+      .limit-card {
+        margin-top: 12px;
+        padding: 11px;
+        border: 1px solid #353535;
+        border-radius: 11px;
+        background: #1b1b1b;
+      }
+      .sleep-time-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 6px;
+      }
+      .sleep-time-value {
+        color: #f19aa8;
+        font-size: 19px;
+        font-weight: 600;
+        letter-spacing: -0.04em;
+      }
+      .clock-face {
+        position: relative;
+        width: 42px;
+        height: 42px;
+        border: 1px solid #5a4449;
+        border-radius: 50%;
+        background: #261c1f;
+      }
+      .clock-face::before,
+      .clock-face::after {
+        content: "";
+        position: absolute;
+        left: 20px;
+        bottom: 20px;
+        width: 1px;
+        height: 13px;
+        transform-origin: center bottom;
+        background: #f19aa8;
+      }
+      .clock-face::before,
+      .clock-face::after { display: none; }
+      #sleep-clock-hand {
+        position: absolute;
+        left: 20px;
+        bottom: 20px;
+        width: 1px;
+        height: 13px;
+        transform: rotate(0deg);
+        transform-origin: center bottom;
+        background: #f19aa8;
+      }
+      .schedule-meta {
+        margin-top: 7px;
+        color: #9d9d9d;
+        font-size: 8px;
+      }
+      .days-row {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 12px;
+      }
+      .day-dot {
+        display: flex;
+        width: 22px;
+        height: 22px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #303030;
+        color: #d2d2d2;
+        font-size: 7px;
+      }
+      .day-dot.on { background: #f19aa8; color: #171717; }
+      .feed-target-row {
+        display: flex;
+        align-items: center;
+        min-height: 38px;
+        border-top: 1px solid #292929;
+        color: #e8e8e8;
+        font-size: 14px;
+      }
+      .feed-target-row span:last-child {
+        margin-left: auto;
+        color: #9f9f9f;
+        font-size: 7px;
+      }
+      .limit-number {
+        margin: 8px 0 2px;
+        color: #f19aa8;
+        font-size: 36px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .limit-support {
+        color: #aaa;
+        font-size: 14px;
+        text-align: center;
+      }
+      .limit-progress-track {
+        height: 5px;
+        margin: 11px 0 6px;
+        overflow: hidden;
+        border-radius: 5px;
+        background: #343434;
+      }
+      .limit-progress-fill {
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        background: #f19aa8;
+        transform: scaleX(0);
+        transform-origin: left center;
+      }
+      .pause-screen {
+        padding: 0;
+        background: #111;
+      }
+      .pause-screen-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+      }
+      .tap-ripple {
+        position: absolute;
+        z-index: 20;
+        width: 28px;
+        height: 28px;
+        border: 1.5px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 0 0 5px rgba(255,255,255,.12);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .preview-pill {
+        position: absolute;
+        z-index: 12;
+        left: 15px;
+        top: 15px;
+        min-width: 83px;
+        height: 30px;
+        padding: 5px 10px 4px;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        border-radius: 17px;
+        background: rgba(16, 16, 16, 0.92);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-align: center;
+        line-height: 1.45;
+      }
+
+      /* Sample names replace the device-test rows in the source captures. */
+      .sample-replacement {
+        display: none;
+        position: absolute;
+        z-index: 8;
+        left: 21%;
+        width: 62%;
+        overflow: hidden;
+        background: #171717;
+        color: var(--accent);
+        line-height: 1.1;
+      }
+      .sample-replacement strong {
+        display: block;
+        overflow: hidden;
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .sample-replacement span {
+        display: block;
+        margin-top: 3px;
+        overflow: hidden;
+        color: #bdbdbd;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .variant-creator .creator-sample {
+        display: block;
+        height: 8.3%;
+      }
+      .creator-sample.one { top: 67%; }
+      .creator-sample.two { top: 77.2%; }
+      .creator-sample.three { top: 87.2%; }
+      .variant-hashtag .hashtag-sample {
+        display: block;
+        top: 87.6%;
+        height: 7.8%;
+      }
+      .variant-youtube .youtube-sample {
+        display: block;
+        top: 59.7%;
+        height: 8%;
+      }
+      .variant-sleep-limit .sleep-time-sample {
+        display: block;
+        left: 8%;
+        top: 7.5%;
+        width: 84%;
+        height: 9.5%;
+        background: transparent;
+        text-align: center;
+        pointer-events: none;
+      }
+      .sleep-time-sample strong {
+        font-size: 20px;
+        letter-spacing: -0.03em;
+        white-space: nowrap;
+      }
+      .variant-sleep-limit .sleep-date-sample {
+        display: block;
+        left: 11%;
+        top: 16.8%;
+        width: 78%;
+        height: 4.8%;
+        background: transparent;
+        color: #c4c4c4;
+        text-align: center;
+      }
+      .sleep-date-sample strong {
+        color: #c4c4c4;
+        font-size: 10px;
+        font-weight: 400;
+      }
+
+      .feature-outline {
+        position: absolute;
+        z-index: 10;
+        border: 1.5px solid var(--accent);
+        border-radius: 14px;
+        box-shadow: 0 0 0 3px rgba(234, 160, 208, 0.10);
+        opacity: 0;
+        pointer-events: none;
+      }
+      #creator-outline { left: 18%; top: 67%; width: 72%; height: 9%; }
+      #hashtag-outline { left: 18%; top: 86%; width: 67%; height: 9%; }
+      #youtube-outline { left: 18%; top: 59%; width: 68%; height: 9%; }
+      #sleep-outline { left: 7%; top: 7%; width: 86%; height: 10%; }
+      #limit-outline { left: 5%; top: 51%; width: 90%; height: 17%; }
+
+      #tag-a,
+      #tag-b,
+      #youtube-tile {
+        display: none;
+        z-index: 8;
+        pointer-events: none;
+      }
+      .variant-hashtag #tag-a,
+      .variant-hashtag #tag-b,
+      .variant-youtube #youtube-tile {
+        display: block;
+      }
+      #tag-a { left: 26px; top: 619px; }
+      #tag-b { right: 18px; top: 652px; }
+      .tag-shape {
+        display: inline-block;
+        padding: 6px 10px;
+        border: 1px solid rgba(234, 160, 208, 0.72);
+        border-radius: 18px;
+        background: #1b1019;
+        color: #f0a3d1;
+        font-size: 14px;
+        line-height: 1;
+        font-weight: 500;
+      }
+      #youtube-tile {
+        left: 41px;
+        top: 627px;
+        width: 58px;
+        height: 39px;
+      }
+      .video-tile-shape {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 9px;
+        background: #ff6b70;
+        box-shadow: 0 6px 18px rgba(255, 107, 112, 0.28);
+      }
+      .video-tile-shape::after {
+        content: "";
+        position: absolute;
+        left: 25px;
+        top: 11px;
+        width: 0;
+        height: 0;
+        border-top: 9px solid transparent;
+        border-bottom: 9px solid transparent;
+        border-left: 13px solid #111;
+      }
+
+      #apps {
+        left: 0;
+        top: 871px;
+        width: 540px;
+        height: 48px;
+        z-index: 4;
+      }
+      #app-icon-row {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+      }
+      .app-icon-circle {
+        width: 46px;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #474747;
+        border-radius: 50%;
+        background: #121212;
+      }
+      .app-icon-circle img {
+        width: 28px;
+        height: 28px;
+        object-fit: contain;
+      }
+      #app-two {
+        display: none;
+      }
+      .variant-sleep-limit #app-two {
+        display: flex;
+      }
+      #footnote {
+        left: 24px;
+        top: 936px;
+        width: 492px;
+        height: 23px;
+        z-index: 4;
+        text-align: center;
+      }
+      #footnote p {
+        margin: 0;
+        color: #bcbcbc;
+        font-size: 14px;
+        line-height: 1.25;
+        white-space: nowrap;
+      }
+      #continue-button {
+        left: 20px;
+        top: 1037px;
+        width: 500px;
+        height: 60px;
+        z-index: 4;
+      }
+      #continue-button .pill {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 34px;
+        background: #fff;
+        color: #090909;
+        font-size: 22px;
+        font-weight: 500;
+      }
+      .navigation-bar {
+        position: absolute;
+        left: 0;
+        bottom: 23px;
+        width: 100%;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 105px;
+        opacity: 0.55;
+      }
+      .nav-square {
+        width: 14px;
+        height: 14px;
+        border: 1.5px solid #a7a7a7;
+        border-radius: 4px;
+      }
+      .nav-home {
+        width: 15px;
+        height: 15px;
+        border: 1.5px solid #a7a7a7;
+        border-radius: 50%;
+      }
+      .nav-back {
+        width: 0;
+        height: 0;
+        border-top: 8px solid transparent;
+        border-bottom: 8px solid transparent;
+        border-right: 13px solid #a7a7a7;
+      }
+    </style>
+  </head>
+  <body class="variant-creator">
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="10.5"
+      data-width="540"
+      data-height="1200"
+      data-fps="30"
+    >
+      <div class="status-bar" aria-hidden="true">
+        <span>9:41</span>
+        <div class="status-right">
+          <span class="status-signal"></span>
+          <span class="status-wifi"></span>
+          <span class="battery"></span>
+        </div>
+      </div>
+      <div id="pro-chip" class="clip" data-start="0" data-duration="10.5">ROOKO PRO</div>
+
+      <div id="rook-holder" class="clip" data-start="0" data-duration="10.5">
+        <div id="rook-motion">
+          <img id="rook-ready" class="rook-pose" src="assets/rook/rook-ready.png" data-var-src="rookSrc" alt="" />
+          <img id="rook-sleeping" class="rook-pose" src="assets/rook/rook-sleeping.png" data-var-src="rookAltSrc" alt="" />
+        </div>
+      </div>
+
+      <div id="title" class="clip" data-start="0" data-duration="10.5">
+        <div id="title-motion">
+          <h1 data-var-text="headline">Keep your creator list close.</h1>
+        </div>
+      </div>
+      <div id="subtitle" class="clip" data-start="0" data-duration="10.5">
+        <div id="subtitle-motion">
+          <p data-var-text="subtitle">Save Instagram profiles you want to revisit.</p>
+        </div>
+      </div>
+
+      <div id="phone" class="clip" data-start="0" data-duration="10.5" data-layout-allow-overlap>
+        <div id="phone-motion">
+          <div id="phone-shell">
+            <div id="phone-screen">
+              <div id="feature-scenes">
+                <section class="journey creator-journey">
+                  <div id="creator-library" class="scene-page" data-layout-allow-overflow>
+                    <div class="phone-toolbar"><span class="toolbar-back">‹</span><strong>Creator shelf</strong><span class="toolbar-action">+</span></div>
+                    <div class="scene-title">Saved profiles</div>
+                    <div class="scene-subtitle">Instagram creators you want to revisit</div>
+                    <div class="creator-list-clip"><div id="creator-list-items" class="creator-list-items">
+                      <div class="creator-row"><div class="creator-avatar" style="--avatar-fill:linear-gradient(135deg,#d19a77,#755546)">AM</div><div class="row-copy"><strong>@auroracooks</strong><span>Recipes · 12.4K followers</span></div><span class="row-chevron">›</span></div>
+                      <div class="creator-row"><div class="creator-avatar" style="--avatar-fill:linear-gradient(135deg,#849cb5,#405265)">ST</div><div class="row-copy"><strong>@studiofield</strong><span>Design · 8.2K followers</span></div><span class="row-chevron">›</span></div>
+                      <div class="creator-row" id="creator-row-mrbeast"><div class="creator-avatar" style="--avatar-fill:linear-gradient(135deg,#16bfe8,#087ba6)">MB</div><div class="row-copy"><strong>@mrbeast</strong><span>MrBeast · 91.3M followers</span></div><span class="row-chevron">›</span></div>
+                      <div class="creator-row"><div class="creator-avatar" style="--avatar-fill:linear-gradient(135deg,#8c9e79,#45523b)">FN</div><div class="row-copy"><strong>@fieldnotes</strong><span>Outdoors · 21K followers</span></div><span class="row-chevron">›</span></div>
+                      <div class="creator-row"><div class="creator-avatar" style="--avatar-fill:linear-gradient(135deg,#c38291,#70444e)">MW</div><div class="row-copy"><strong>@makersweek</strong><span>Small business · 6.1K followers</span></div><span class="row-chevron">›</span></div>
+                    </div></div>
+                  </div>
+                  <div id="creator-profile" class="scene-page" data-layout-allow-overflow>
+                    <img id="mrbeast-profile-capture" class="real-screen-capture" src="assets/screens/instagram-mrbeast-profile.png" alt="Real Instagram screenshot of MrBeast's profile and post grid" />
+                  </div>
+                  <div id="creator-tap" class="tap-ripple"></div>
+                  <div id="creator-saved-toast" class="creator-toast">Back to your saved creators</div>
+                </section>
+
+                <section class="journey hashtag-journey">
+                  <div id="hashtag-library" class="scene-page" data-layout-allow-overflow>
+                    <div class="phone-toolbar"><span class="toolbar-back">‹</span><strong>Hashtag shelf</strong><span class="toolbar-action">+</span></div>
+                    <div class="scene-title">Saved searches</div>
+                    <div class="scene-subtitle">Tap a tag to open it in Instagram</div>
+                    <div class="tag-list-clip"><div id="hashtag-list-items" class="tag-list-items">
+                      <div class="hashtag-row"><div class="hashtag-mark">#</div><div class="row-copy"><strong>#slowmornings</strong><span>Instagram tag search</span></div><span class="row-chevron">›</span></div>
+                      <div class="hashtag-row" id="hashtag-row-focus"><div class="hashtag-mark">#</div><div class="row-copy"><strong>#creativework</strong><span>Instagram tag search</span></div><span class="row-chevron">›</span></div>
+                      <div class="hashtag-row"><div class="hashtag-mark">#</div><div class="row-copy"><strong>#weekendideas</strong><span>Instagram tag search</span></div><span class="row-chevron">›</span></div>
+                    </div></div>
+                  </div>
+                  <div id="hashtag-results" class="scene-page" data-layout-allow-overflow>
+                    <img id="creativework-results-capture" class="real-screen-capture" src="assets/screens/instagram-creativework-results.png" alt="Real Instagram screenshot of Creativework hashtag results" />
+                  </div>
+                  <div id="hashtag-tap" class="tap-ripple"></div>
+                </section>
+
+                <section class="journey youtube-journey">
+                  <div id="youtube-library" class="scene-page" data-layout-allow-overflow>
+                    <div class="phone-toolbar"><span class="toolbar-back">‹</span><strong>YouTube shelf</strong><span class="toolbar-action">⌕</span></div>
+                    <div class="scene-title">Saved destinations</div>
+                    <div class="scene-subtitle">Open a saved channel or video</div>
+                    <div class="youtube-list-clip"><div id="youtube-list-items" class="youtube-list-items">
+                      <div class="destination-row" id="youtube-channel-row"><div class="destination-thumb channel"><img class="destination-image" src="assets/screens/youtube-omkar-channel-thumb.png" alt="" /><span class="destination-type">Channel</span></div><div class="destination-copy"><strong>Omkar Kubal</strong><span>Saved channel · @theomkarkubal</span></div><span class="row-chevron">›</span></div>
+                      <div class="destination-row" id="youtube-video-row"><div class="destination-thumb"><img class="destination-image" src="assets/screens/youtube-omkar-short-thumb.png" alt="" /><span class="destination-type">Video</span></div><div class="destination-copy"><strong>I've built 10 Android apps</strong><span>Omkar Kubal · YouTube Short</span></div><span class="row-chevron">›</span></div>
+                    </div></div>
+                  </div>
+                  <div id="youtube-channel" class="scene-page" data-layout-allow-overflow>
+                    <img id="youtube-channel-capture" class="real-screen-capture" src="assets/screens/youtube-omkar-channel.png" alt="Real YouTube screenshot of Omkar Kubal's channel" />
+                  </div>
+                  <div id="youtube-watch" class="scene-page" data-layout-allow-overflow>
+                    <img id="youtube-video-capture" class="real-screen-capture" src="assets/screens/youtube-omkar-short.png" alt="Real YouTube screenshot of Omkar Kubal's Short opened from the channel" />
+                  </div>
+                  <div id="youtube-tap" class="tap-ripple"></div>
+                </section>
+
+                <section class="journey sleep-journey">
+                  <div id="sleep-settings" class="scene-page" data-layout-allow-overflow>
+                    <div class="phone-toolbar"><span class="toolbar-back">‹</span><strong>Sleep routine</strong><span class="toolbar-action">◉</span></div>
+                    <div class="scene-title">Choose a pause window</div>
+                    <div class="scene-subtitle">Pause recognized feeds while you wind down</div>
+                    <div class="sleep-time-card">
+                      <div class="scene-kicker">Every night · schedule on</div>
+                      <div class="sleep-time-row"><div><div class="sleep-time-value">10:30 PM</div><div class="schedule-meta">Start</div></div><div class="clock-face"><span id="sleep-clock-hand"></span></div><div><div class="sleep-time-value">7:00 AM</div><div class="schedule-meta">End</div></div></div>
+                      <div class="days-row"><span class="day-dot on">M</span><span class="day-dot on">T</span><span class="day-dot on">W</span><span class="day-dot on">T</span><span class="day-dot on">F</span><span class="day-dot on">S</span><span class="day-dot on">S</span></div>
+                    </div>
+                    <div class="scene-kicker">Pause only these feeds</div>
+                    <div class="feed-target-row">Instagram Reels <span>Feed only</span></div>
+                    <div class="feed-target-row">YouTube Shorts <span>Feed only</span></div>
+                    <div class="scene-subtitle">Messages, search and long videos stay available.</div>
+                  </div>
+                  <div id="limit-settings" class="scene-page" data-layout-allow-overflow>
+                    <div class="phone-toolbar"><span class="toolbar-back">‹</span><strong>Daily count limit</strong><span class="toolbar-action">◉</span></div>
+                    <div class="scene-title">One limit for both apps</div>
+                    <div class="scene-subtitle">Example count · Reels + Shorts today</div>
+                    <div class="limit-card">
+                      <div class="scene-kicker">Daily limit</div>
+                      <div id="limit-count" class="limit-number">198</div>
+                      <div class="limit-support">of 200 items today</div>
+                      <div class="limit-progress-track"><div id="limit-progress-fill" class="limit-progress-fill"></div></div>
+                      <div class="feed-target-row">Instagram Reels <span>Feed only</span></div>
+                      <div class="feed-target-row">YouTube Shorts <span>Feed only</span></div>
+                    </div>
+                    <div class="scene-subtitle">When the limit is reached, only recognized feeds pause.</div>
+                  </div>
+                  <div id="pause-screen" class="scene-page pause-screen" data-layout-allow-overflow>
+                    <img id="pause-screen-image" class="pause-screen-image" src="assets/screens/rook-block-screen.png" alt="Rooko's Tonight's pause screen with Rook, a schedule countdown, Return to Rooko, and Cancel tonight." />
+                  </div>
+                  <div id="sleep-transition-label" class="creator-toast">Schedule → daily limit → feed-only pause</div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="apps" class="clip" data-start="0" data-duration="10.5">
+        <div id="apps-motion">
+          <div id="app-icon-row">
+            <div id="app-one" class="app-icon-circle"><img src="assets/supported-app-icons/instagram.png" data-var-src="appOneSrc" alt="" /></div>
+            <div id="app-two" class="app-icon-circle"><img src="assets/supported-app-icons/youtube-shorts.png" data-var-src="appTwoSrc" alt="" /></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="footnote" class="clip" data-start="0" data-duration="10.5">
+        <div id="footnote-motion"><p data-var-text="footnote">Illustrative preview · Your list stays on this device.</p></div>
+      </div>
+      <div id="continue-button" class="clip" data-start="0" data-duration="10.5">
+        <div id="button-motion"><div class="pill">Continue</div></div>
+      </div>
+
+      <div class="navigation-bar" aria-hidden="true">
+        <span class="nav-square"></span><span class="nav-home"></span><span class="nav-back"></span>
+      </div>
+    </div>
+
+    <script>
+      const vars = window.__hyperframes.getVariables();
+      const variant = vars.variant || "creator";
+      document.body.className = `feature-demo variant-${variant}`;
+      document.documentElement.style.setProperty("--accent", vars.accent || "#eaa0d0");
+      document.querySelectorAll(".scene-kicker, .row-copy span, .creator-avatar, .hashtag-mark, .hashtag-row span, .destination-type, .destination-copy span, .schedule-meta, .day-dot").forEach((element) => {
+        element.setAttribute("data-layout-ignore", "");
+      });
+
+      const tl = gsap.timeline({ paused: true });
+      tl.set(".scene-page", { xPercent: 105, yPercent: 0, opacity: 1 }, 0);
+      tl.set("#creator-library, #hashtag-library, #youtube-library, #sleep-settings", { xPercent: 0, yPercent: 0, opacity: 1 }, 0);
+      tl.set("#limit-settings, #pause-screen", { xPercent: 0, yPercent: 105, opacity: 1 }, 0);
+      tl.fromTo("#rook-motion", { scale: 0.88, rotate: -8 }, { scale: 1, rotate: 0, duration: 0.52, ease: "back.out(1.25)" }, 0.08);
+      tl.fromTo("#title-motion", { opacity: 0, filter: "blur(7px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.24, ease: "power4.out" }, 0.12);
+      tl.fromTo("#subtitle-motion", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.34, ease: "power3.out" }, 0.3);
+      tl.fromTo("#phone-motion", { y: 12, scale: 0.97, opacity: 1 }, { y: 0, scale: 1, opacity: 1, duration: 0.68, ease: "expo.out" }, 0.08);
+      tl.fromTo("#apps-motion", { opacity: 0, y: 9 }, { opacity: 1, y: 0, duration: 0.38, ease: "power3.out" }, 1.05);
+      tl.fromTo("#footnote-motion", { opacity: 0 }, { opacity: 1, duration: 0.32, ease: "power2.out" }, 1.2);
+
+      if (variant === "creator") {
+        tl.fromTo("#creator-list-items .creator-row", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, stagger: 0.1, ease: "power3.out" }, 0.72);
+        tl.to("#creator-list-items", { y: -34, duration: 0.72, ease: "power2.inOut" }, 2.0);
+        tl.to("#creator-row-mrbeast", { borderColor: "#e59aca", backgroundColor: "#281e28", duration: 0.25 }, 2.72);
+        tl.fromTo("#creator-tap", { x: 190, y: 220, scale: 0.5, opacity: 0 }, { x: 112, y: 232, scale: 1, opacity: 0.9, duration: 0.38, ease: "power2.out" }, 2.76);
+        tl.to("#creator-tap", { scale: 1.55, opacity: 0, duration: 0.28, ease: "power2.out" }, 3.15);
+        tl.to("#creator-library", { xPercent: -100, duration: 0.58, ease: "power3.inOut" }, 3.18);
+        tl.to("#creator-profile", { xPercent: 0, duration: 0.58, ease: "power3.inOut" }, 3.18);
+        tl.fromTo("#mrbeast-profile-capture", { scale: 1.08, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.68, ease: "power3.out" }, 3.68);
+        tl.to("#mrbeast-profile-capture", { scale: 1.035, duration: 1.15, ease: "power1.inOut" }, 4.54);
+        tl.to("#creator-profile", { xPercent: 105, duration: 0.55, ease: "power3.inOut" }, 7.05);
+        tl.to("#creator-library", { xPercent: 0, duration: 0.55, ease: "power3.inOut" }, 7.05);
+        tl.fromTo("#creator-saved-toast", { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "back.out(1.2)" }, 7.72);
+        tl.to("#creator-saved-toast", { opacity: 0, duration: 0.28 }, 9.35);
+      } else if (variant === "hashtag") {
+        tl.fromTo("#hashtag-list-items .hashtag-row", { x: -18, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, stagger: 0.18, ease: "power3.out" }, 0.75);
+        tl.to("#hashtag-row-focus", { borderColor: "#e59aca", backgroundColor: "#281e28", duration: 0.25 }, 2.02);
+        tl.fromTo("#hashtag-tap", { x: 194, y: 163, scale: 0.5, opacity: 0 }, { x: 103, y: 163, scale: 1, opacity: 0.9, duration: 0.34, ease: "power2.out" }, 2.05);
+        tl.to("#hashtag-tap", { scale: 1.55, opacity: 0, duration: 0.28 }, 2.4);
+        tl.to("#hashtag-library", { xPercent: -100, duration: 0.58, ease: "power3.inOut" }, 2.46);
+        tl.to("#hashtag-results", { xPercent: 0, duration: 0.58, ease: "power3.inOut" }, 2.46);
+        tl.fromTo("#creativework-results-capture", { scale: 1.07, opacity: 0, yPercent: 1 }, { scale: 1, opacity: 1, yPercent: 0, duration: 0.62, ease: "power3.out" }, 2.74);
+        tl.to("#creativework-results-capture", { scale: 1.055, yPercent: -3, duration: 0.82, ease: "power2.inOut" }, 5.92);
+        tl.to("#creativework-results-capture", { scale: 1, yPercent: 0, duration: 0.56, ease: "power2.inOut" }, 6.77);
+        tl.to("#hashtag-results", { xPercent: 105, duration: 0.55, ease: "power3.inOut" }, 8.1);
+        tl.to("#hashtag-library", { xPercent: 0, duration: 0.55, ease: "power3.inOut" }, 8.1);
+      } else if (variant === "youtube") {
+        tl.fromTo("#youtube-list-items .destination-row", { x: 22, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, stagger: 0.13, ease: "power3.out" }, 0.8);
+        tl.to("#youtube-list-items", { y: -16, duration: 0.52, ease: "power2.inOut" }, 2.2);
+        tl.to("#youtube-channel-row", { borderColor: "#ff6b70", backgroundColor: "#21191a", duration: 0.24 }, 2.64);
+        tl.fromTo("#youtube-tap", { x: 190, y: 144, scale: 0.5, opacity: 0 }, { x: 100, y: 144, scale: 1, opacity: 0.9, duration: 0.36, ease: "power2.out" }, 2.68);
+        tl.to("#youtube-tap", { scale: 1.5, opacity: 0, duration: 0.25 }, 3.05);
+        tl.to("#youtube-library", { xPercent: -100, duration: 0.56, ease: "power3.inOut" }, 3.05);
+        tl.to("#youtube-channel", { xPercent: 0, duration: 0.56, ease: "power3.inOut" }, 3.05);
+        tl.fromTo("#youtube-channel-capture", { scale: 1.06, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.58, ease: "power3.out" }, 3.61);
+        tl.to("#youtube-channel-capture", { scale: 1.12, yPercent: -4, duration: 0.82, ease: "power2.inOut" }, 4.42);
+        tl.fromTo("#youtube-tap", { x: 196, y: 382, scale: 0.5, opacity: 0 }, { x: 136, y: 382, scale: 1, opacity: 0.9, duration: 0.32, ease: "power2.out", immediateRender: false }, 5.04);
+        tl.to("#youtube-tap", { scale: 1.5, opacity: 0, duration: 0.24 }, 5.36);
+        tl.to("#youtube-channel", { xPercent: -100, duration: 0.56, ease: "power3.inOut" }, 5.36);
+        tl.to("#youtube-watch", { xPercent: 0, duration: 0.56, ease: "power3.inOut" }, 5.36);
+        tl.fromTo("#youtube-video-capture", { scale: 1.08, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.58, ease: "power3.out" }, 5.92);
+        tl.to("#youtube-video-capture", { scale: 1.035, duration: 0.9, ease: "sine.inOut" }, 7.1);
+      } else if (variant === "sleep-limit") {
+        tl.fromTo("#sleep-clock-hand", { rotation: 0 }, { rotation: 235, duration: 1.75, ease: "power2.inOut" }, 0.9);
+        tl.to("#rook-ready", { opacity: 0, duration: 0.22, ease: "power2.inOut" }, 1.18);
+        tl.fromTo("#rook-sleeping", { opacity: 0, scale: 0.84, rotate: 7 }, { opacity: 1, scale: 1, rotate: 0, duration: 0.48, ease: "back.out(1.2)" }, 1.22);
+        tl.to("#sleep-settings", { yPercent: -105, duration: 0.58, ease: "power3.inOut" }, 2.65);
+        tl.to("#pause-screen", { yPercent: 0, duration: 0.58, ease: "power3.out" }, 2.65);
+        tl.fromTo("#pause-screen-image", { scale: 0.98, opacity: 0.75 }, { scale: 1, opacity: 1, duration: 0.4, ease: "power3.out" }, 3.05);
+        tl.to("#pause-screen", { yPercent: -105, duration: 0.55, ease: "power3.inOut" }, 5.45);
+        tl.to("#limit-settings", { yPercent: 0, duration: 0.58, ease: "power3.out" }, 5.45);
+        tl.to("#limit-progress-fill", { scaleX: 0.99, duration: 0.58, ease: "power2.out" }, 6.03);
+        const count = { value: 198 };
+        tl.call(() => {
+          count.value = 198;
+          document.querySelector("#limit-count").textContent = "198";
+        }, null, 6.62);
+        tl.to(count, {
+          value: 200,
+          duration: 1.05,
+          ease: "none",
+          onUpdate: () => { document.querySelector("#limit-count").textContent = String(Math.floor(count.value)); },
+        }, 6.62);
+        tl.to("#limit-progress-fill", { scaleX: 1, duration: 1.05, ease: "none" }, 6.62);
+      }
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

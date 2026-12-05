@@ -56,6 +56,14 @@ migrate_working_dir/
 # Local reference video; its approved design decisions are recorded in AGENTS.md.
 /onboarding.mp4
 
+# Local account screenshots used only in onboarding showcase review videos.
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/instagram-mrbeast-profile.png
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/instagram-creativework-results.png
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/youtube-omkar-channel.png
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/youtube-omkar-short.png
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/youtube-omkar-channel-thumb.png
+/docs/design/onboarding-pro-showcase/video-previews/assets/screens/youtube-omkar-short-thumb.png
+
 # Symbolication related
 app.*.symbols
 
@@ -69,3 +77,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local build temp, archives, and raw screenshots (not project assets).
+/android/.tmp/
+/assets.zip
+/screenshots.zip
+/screenshots/

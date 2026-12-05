@@ -1,0 +1,52 @@
+{
+  "rows": [
+    {
+      "name": "creator-shelf-preview",
+      "variant": "creator",
+      "headline": "Find your saved creators again.",
+      "subtitle": "Tap a saved profile to open its Instagram page.",
+      "footnote": "Illustrative preview · Saved profile shortcuts.",
+      "rookSrc": "assets/rook/rook-ready.png",
+      "rookAltSrc": "assets/rook/rook-sleeping.png",
+      "appOneSrc": "assets/supported-app-icons/instagram.png",
+      "appTwoSrc": "assets/supported-app-icons/youtube-shorts.png",
+      "accent": "#EB8FC9"
+    },
+    {
+      "name": "hashtag-shelf-preview",
+      "variant": "hashtag",
+      "headline": "Open a search without retyping it.",
+      "subtitle": "Choose a saved tag to jump to Instagram results.",
+      "footnote": "Illustrative preview · Instagram controls results.",
+      "rookSrc": "assets/rook/rook-ready.png",
+      "rookAltSrc": "assets/rook/rook-sleeping.png",
+      "appOneSrc": "assets/supported-app-icons/instagram.png",
+      "appTwoSrc": "assets/supported-app-icons/youtube-shorts.png",
+      "accent": "#EB8FC9"
+    },
+    {
+      "name": "youtube-shelf-preview",
+      "variant": "youtube",
+      "headline": "Pick up where you left off.",
+      "subtitle": "Saved videos, playlists, channels and searches on YouTube.",
+      "footnote": "Illustrative preview · Results may include Shorts.",
+      "rookSrc": "assets/rook/rook-ready.png",
+      "rookAltSrc": "assets/rook/rook-sleeping.png",
+      "appOneSrc": "assets/supported-app-icons/youtube-shorts.png",
+      "appTwoSrc": "assets/supported-app-icons/instagram.png",
+      "accent": "#FF6F73"
+    },
+    {
+      "name": "sleep-schedule-and-count-limit-preview",
+      "variant": "sleep-limit",
+      "headline": "Set a time or a daily limit.",
+      "subtitle": "Pause recognized Reels and Shorts feeds at bedtime or your chosen count.",
+      "footnote": "Illustrative · Recognition depends on app version.",
+      "rookSrc": "assets/rook/rook-ready.png",
+      "rookAltSrc": "assets/rook/rook-sleeping.png",
+      "appOneSrc": "assets/supported-app-icons/instagram.png",
+      "appTwoSrc": "assets/supported-app-icons/youtube-shorts.png",
+      "accent": "#F29BA8"
+    }
+  ]
+}

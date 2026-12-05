@@ -14,6 +14,7 @@ import 'onboarding_screens.dart';
 import 'onboarding_question_screen.dart';
 import 'onboarding_story_screen.dart';
 import 'onboarding_permission_guide.dart';
+import 'onboarding_pro_showcase_screen.dart';
 import 'rook_intro_screen.dart';
 import 'rook_setup_intro_screen.dart';
 import 'rook_privacy_bridge_screen.dart';
@@ -30,6 +31,10 @@ enum _FlowPage {
   impact,
   future,
   rookPrivacyBridge,
+  proShowcaseCreator,
+  proShowcaseHashtag,
+  proShowcaseYoutube,
+  proShowcaseSleepLimit,
   permissionExplanation,
   permissionAction,
   accessUnavailable,
@@ -292,6 +297,17 @@ class _AppFlowScreenState extends State<AppFlowScreen>
     if (next != null) _setPage(next);
   }
 
+  void _continueProShowcase(int slideIndex) {
+    const nextPages = [
+      _FlowPage.proShowcaseHashtag,
+      _FlowPage.proShowcaseYoutube,
+      _FlowPage.proShowcaseSleepLimit,
+      _FlowPage.permissionExplanation,
+    ];
+    if (slideIndex < 0 || slideIndex >= nextPages.length) return;
+    _setPage(nextPages[slideIndex]);
+  }
+
   Future<void> _persistPage(_FlowPage page) async {
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -440,7 +456,11 @@ class _AppFlowScreenState extends State<AppFlowScreen>
     _FlowPage.impact => _FlowPage.memory,
     _FlowPage.future => _FlowPage.impact,
     _FlowPage.rookPrivacyBridge => _FlowPage.future,
-    _FlowPage.permissionExplanation => _FlowPage.rookPrivacyBridge,
+    _FlowPage.proShowcaseCreator => _FlowPage.rookPrivacyBridge,
+    _FlowPage.proShowcaseHashtag => _FlowPage.proShowcaseCreator,
+    _FlowPage.proShowcaseYoutube => _FlowPage.proShowcaseHashtag,
+    _FlowPage.proShowcaseSleepLimit => _FlowPage.proShowcaseYoutube,
+    _FlowPage.permissionExplanation => _FlowPage.proShowcaseSleepLimit,
     _FlowPage.permissionAction => _FlowPage.permissionExplanation,
     _FlowPage.accessUnavailable => _FlowPage.permissionAction,
     _FlowPage.feedHandoff => _FlowPage.accessUnavailable,
@@ -764,8 +784,12 @@ class _AppFlowScreenState extends State<AppFlowScreen>
     _FlowPage.rookPrivacyBridge => RookPrivacyBridgeScreen(
       key: const ValueKey('rook-privacy-bridge'),
       onBack: _goBack,
-      onContinue: () => _setPage(_FlowPage.permissionExplanation),
+      onContinue: () => _setPage(_FlowPage.proShowcaseCreator),
     ),
+    _FlowPage.proShowcaseCreator => _buildProShowcase(0),
+    _FlowPage.proShowcaseHashtag => _buildProShowcase(1),
+    _FlowPage.proShowcaseYoutube => _buildProShowcase(2),
+    _FlowPage.proShowcaseSleepLimit => _buildProShowcase(3),
     _FlowPage.permissionExplanation => PermissionExplanationScreen(
       key: const ValueKey('permission-explanation'),
       selectedAppIds: _selectedApps,
@@ -818,6 +842,14 @@ class _AppFlowScreenState extends State<AppFlowScreen>
       onAppearanceChanged: widget.onAppearanceChanged,
     ),
   };
+
+  Widget _buildProShowcase(int slideIndex) => OnboardingProShowcaseScreen(
+    key: const ValueKey('onboarding-pro-showcase'),
+    slideIndex: slideIndex,
+    onBack: _goBack,
+    onContinue: () => _continueProShowcase(slideIndex),
+    onSkip: () => _setPage(_FlowPage.permissionExplanation),
+  );
 
   @override
   Widget build(BuildContext context) {

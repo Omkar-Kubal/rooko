@@ -44,6 +44,7 @@ dependencies:
   url_launcher: ^6.3.3
   in_app_purchase: 3.3.0
   in_app_purchase_android: 0.5.2
+  video_player: ^2.10.0
 
 dev_dependencies:
   flutter_test:
@@ -106,6 +107,7 @@ flutter:
     - assets/onboarding/counter-preview/quiet-lake.png
     - assets/onboarding/counter-preview/cycle-path.png
     - assets/onboarding/counter-preview/park-dog.png
+    - assets/onboarding/pro-showcase/
 
   licenses:
     - assets/fonts/GoogleSans-OFL.txt
