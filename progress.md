@@ -4,6 +4,15 @@
 
 - Running the test-only A–H plan on the connected OPPO CPH2565 / Android 15. Evidence and per-check outcomes will be recorded in `docs/qa/2026-12-05-codex-full-test/README.md`; no app code or product documents are in scope.
 
+## Listing v2, Play Console draft, declaration video (2026-12-05)
+
+- ASO v2 (user: "scroll for a reason", creators, inspiration): title "Rooko: Scroll for a Reason" (26/30), short description 78/80, full description 3,113/4,000, leading with the three shelves and then the two pause guardrails.
+- Prices, trial, and KAKAA locked by the user.
+- Play Console: Create app form filled (name, `com.heykakaa.rooko` available, en-US, App, Free); the three declarations are left for the user to accept.
+- Android service description (`strings.xml`) now names Daily count limit pauses next to Sleep routine and says pauses use feed-marker IDs without reading item labels, matching the privacy policy.
+- Declaration video: Rooko was uninstalled and reinstalled on the OPPO (user-approved data loss; `pm clear` is blocked by ColorOS). ColorOS denies `screenrecord` file writes (`/sdcard` and `/data/local/tmp`), so recording uses `scrcpy --no-playback --record`. Videos (git-ignored) are in `docs/qa/2026-12-05-accessibility-declaration/`: `rooko-accessibility-declaration.mp4` (150 s: disclosure, consent checkbox, guide, Android Settings, service toggle, Allow, Access is on), `rooko-counting-in-use.mp4` (60 s: Today 1, Instagram Reels scrolled, Today 4), and the joined `rooko-accessibility-declaration-full.mp4` (3:30) for an unlisted YouTube upload. Recorded from a debug-signed release APK; content matches the upload build.
+- Play Console: the app is not created yet; the user still needs to accept the declarations and press Create app, then grant `revenuecat-service-account@syncspend-516009.iam.gserviceaccount.com` access to Rooko.
+
 ## ASO, prices, promo, signing, tests (2026-12-05)
 
 - Onboarding tests: the 10 `app_flow_screen_test.dart` failures came from the Pro showcase pages. Helpers now skip the showcase, and the Back test expects the 4 showcase pages before the shield bridge. Full Flutter suite 271/271.
