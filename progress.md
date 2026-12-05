@@ -1,5 +1,40 @@
 # Rooko project progress
 
+## Release-readiness audit and 1.0.0 notes (2026-12-05)
+
+- Version stays `1.0.0+1`: no build has been uploaded to Play (`pubspec.yaml` has never changed). Bump the versionCode for every later upload, including internal-track re-uploads.
+- In-app What's New (`local_release_notes.dart`) now describes the first release instead of the 2026-11-18 Help & Feedback notes. Play "What's new" text is in [playstore/whats-new.md](playstore/whats-new.md).
+- Open items before release follow [rooko-plan.md](rooko-plan.md): release signing (release still uses the debug key), counter acceptance on a release build, stale "no production profiles" doc lines, Play products and policy forms, license-tester billing tests, uncommitted working tree.
+- User decisions open: price changes (requested 2026-12-05), follower promo code, launch day, launch countries, Play category, server-side purchase verification.
+- Verification: analyzer shows only the 3 existing Rive infos; Settings tests 95/95.
+
+## Debug app launch on connected phone (2026-11-30)
+
+- Built and launched the debug app with `flutter run -d b5637f72 --no-pub` on OPPO CPH2565 / Android 15. Room's first KSP attempt could not use the Windows temp directory; rebuilding with Android Studio's JBR and `-Dorg.sqlite.tmpdir=D:\appylab\sync-rot\android\.tmp` succeeded, then Flutter synced the app to the device.
+- The app remains in the foreground at `com.heykakaa.rooko/.MainActivity`. The visible page is the onboarding “See the counter in action” screen with its counter preview and Get started button. Existing app data was kept; no permissions were changed and no tests were run.
+- Device screenshot captured at `android/.tmp/device.png`. The Pro showcase has not yet been reached in this launch.
+
+## Pro showcase integrated in onboarding (2026-11-30)
+
+- Added the four silent MP4 previews and static poster fallbacks under `assets/onboarding/pro-showcase/`; onboarding now shows Creator, Hashtag, YouTube, and Sleep routine + Daily count limit after the Rook shield bridge and before tracking disclosure. Each clip can continue to the next, and Skip goes to the existing privacy explanation. No billing, tool setup, consent, or permission action is triggered by the previews.
+- Playback uses `video_player`, pauses in the background, uses poster art for reduced motion and player failures, and hides system chrome while the video mockup is shown. Product documents and durable context now describe this flow.
+- `flutter pub get` resolved `video_player 2.14.1`; Dart formatting completed, and `flutter analyze --no-pub` reported no issues in the two changed Dart files. No widget tests, app build, or device playback check was run.
+
+## Phone-frame onboarding showcase video (2026-11-30)
+
+- The user rejected this draft because its phone content repeated onboarding screen 1's counter preview. It is superseded; see the four-clip work below. The earlier source and 16-second MP4 remain available for comparison. The static card mockups below are also superseded.
+
+## Four distinct Focus tool videos (2026-11-30)
+
+- The four previews share the onboarding phone frame while using different feature journeys. The clips are now bundled in the Flutter first-run flow after the Rook privacy bridge and before the tracking disclosure; the review gallery and source project remain available.
+- Reworked the four previews with real captures: MrBeast's Instagram profile, Instagram `#creativework` results, the user's public YouTube channel and Short, and Rooko's approved Sleep Routine pause screen. Creator browses and opens the profile; Hashtag opens and reveals actual results; YouTube opens the saved channel then a Short; Sleep Routine shows its scheduled pause before Daily count limit reaches 200/200. These distinct feature journeys now run as four skippable onboarding previews (integration notes below).
+- Refreshed the four named MP4s, their gallery posters, and `renders/preview.html`. Capture files remain local under `assets/screens/` and are excluded from Git.
+- Verification: HyperFrames 0.10.1 check passed with 0 errors, 0 runtime/layout/motion/craft issues, and 73/73 contrast checks passing. Eight structural suggestions remain. Strict batch rendering completed 4/4 clips at 10.5 seconds each. Reviewed the variant sheets and encoded key frames. Audio measurement found no audio streams; these short UI previews are silent.
+
+## Pre-permission feature showcase mockups (2026-11-29)
+
+- The three static directions remain reference PNGs in `docs/design/onboarding-pro-showcase/`, but the user superseded them with the four-video direction above. They are not proposed onboarding screens. No PRD/SRS or Flutter flow change was made for this video review task.
+
 ## Automatic Rooko Pro paywall (2026-11-29)
 
 - User confirmed the interpretation. Without Pro, the full-screen paywall opens once on Today right after a new user closes the first-run welcome. After that it opens when Today is visible and resumed, only if at least 8 days have passed since its last automatic show. Close returns to Today. It never shows to Pro users, while the welcome is pending or open, over another route, or on Progress or Settings. A device clock moved backwards never triggers it. Only the last show time is stored (`rooko_pro_auto_paywall_last_shown_ms`).
@@ -1188,3 +1223,7 @@ Last updated: 2026-11-18
 - Android Back returned to Focus tools. Reopening Sleep Routine showed both app rows unchecked and schedule still Off, confirming the transient draft was discarded. The test stayed inside Rooko; neither Instagram nor YouTube was opened, and no target feed was observed.
 - Launch logcat contained one Flutter unhandled null-check exception in Rive `FileLoader.file` during widget setup. Rooko remained interactive and the Settings/Sleep Routine flow completed. No Android runtime crash was observed in this check; investigate the Rive load failure separately before calling startup visuals clean.
 - Acceptance result for FR-077: Settings route, unsupported-version messaging, disabled default, and Back/draft-discard behavior were checked on device. Feed matching, pause surface, countdown, occurrence cancellation, and live false-positive behavior remain untestable on these unsupported versions and without separate Sleep Routine consent.
+
+## Account screenshot follow-up (2026-11-30)
+
+- Opened MrBeast's public Instagram profile in a temporary tab under the Omkar Kubal Chrome profile. I did not verify a screenshot or inspect the YouTube channel in this pass; the four video renders still use the prior public-page captures. Account-specific screenshot replacement remains pending.

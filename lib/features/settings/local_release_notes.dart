@@ -5,9 +5,12 @@
 abstract final class LocalReleaseNotes {
   static const version = '1.0.0';
   static const entries = <String>[
-    'Check Accessibility, app-version, and floating-counter setup in Help & Feedback.',
-    'Review a local diagnostic summary before copying it for support.',
-    'Support email opens your email app; Rooko does not send it for you.',
+    'First release of Rooko.',
+    'One daily count of Instagram Reels and YouTube Shorts, with Rook beside it.',
+    'Progress shows Day and Week views with hourly detail.',
+    'Optional floating counter over recognized feeds.',
+    'Rooko Pro adds Daily count limit, Sleep routine, and Creator, Hashtag, and YouTube shelves.',
+    'Help & Feedback checks your setup and opens a support email.',
   ];
 
   static List<String> forVersion(String versionName) =>
