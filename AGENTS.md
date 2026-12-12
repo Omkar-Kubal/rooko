@@ -8,7 +8,7 @@
 - `context.md` is the concise durable project context: product, architecture, decisions, constraints, and important paths. `progress.md` is the current project status: active work, completed items, verification evidence, blockers, and next actions.
 - Update context when a durable decision or constraint changes. Update progress when work starts, reaches a meaningful milestone, is verified, or is handed off. Keep both concise; link to detailed plans or evidence instead of copying them.
 - Task-specific plans and ledgers under `docs/` or `.superpowers/` are supplemental execution records. They do not replace the root context or progress files.
-- Version 1 is complete (final build `1.0.1+2`, tag `v1.0.1`; user decision 2026-12-12). All new work ships as version 2. The v1 work log is archived at `docs/history/v1-progress.md`; release status lives in `docs/release/README.md`.
+- Version 1 is complete (final build `1.0.1+2`, tag `v1.0.1`; user decision 2026-12-12). All new work ships as version 2, on branch `release/rooko-2.0.0` at version `2.0.0+3`. The v1 work log is archived at `docs/history/v1-progress.md`; release status lives in `docs/release/README.md`.
 - Follow the user's current request when it conflicts with older context, and update the context/progress files to reflect the new decision.
 
 ## Product authority

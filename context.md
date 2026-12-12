@@ -3,7 +3,7 @@
 ## Version status (2026-12-12)
 
 - Version 1 is complete. The final v1 build is `1.0.1+2`, git tag `v1.0.1`, on Google Play as `com.heykakaa.rooko`. Summary: `docs/release/README.md`. Full v1 work log: `docs/history/v1-progress.md`.
-- User decision 2026-12-12: everything built from now on ships as version 2. Do not add features under 1.x. Bump `pubspec.yaml` to 2.x with the first v2 release build.
+- User decision 2026-12-12: everything built from now on ships as version 2. Do not add features under 1.x. Version 2 development runs on `release/rooko-2.0.0` at `2.0.0+3` (started 2026-12-12).
 - Sections below are durable v1 decisions; they stay in force for v2 unless a newer entry or the PRD/SRS changes them.
 
 ## Screen-recording evidence (2026-12-07)

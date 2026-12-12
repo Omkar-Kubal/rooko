@@ -3,7 +3,12 @@
 ## Version status
 
 - **Version 1: complete (2026-12-12).** Final v1 build `1.0.1+2`, tagged `v1.0.1`. Release summary: [docs/release/README.md](docs/release/README.md). The full v1 work log, including QA evidence links, moved to [docs/history/v1-progress.md](docs/history/v1-progress.md).
-- **Version 2: not started.** All new work ships as version 2. Add v2 entries below, newest first.
+- **Version 2: in development** on branch `release/rooko-2.0.0`, version `2.0.0+3` (2026-12-12). All new work ships as version 2. Add v2 entries below, newest first.
+
+## Version 2 start (2026-12-12)
+
+- Created `release/rooko-2.0.0` from `main` at tag `v1.0.1` and bumped `pubspec.yaml` to `2.0.0+3`.
+- In-app release notes (`local_release_notes.dart`) and `playstore/whats-new.md` still describe 1.0.1; replace both before the v2 release build.
 
 ## Repository cleanup and v1 close-out (2026-12-12)
 
