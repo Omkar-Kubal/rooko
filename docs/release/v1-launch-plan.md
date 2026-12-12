@@ -1,7 +1,7 @@
 # Rooko plan: from "95% ready" to live on Google Play
 
 Written 2026-12-05. This file covers app development and release only.
-- Content (reels, scripts, captions): `D:\appylab\sync-spend\marketing\content-scripts-2026-12.md`
+- Content (reels, scripts, captions): `D:\marketing\INDEX.md` (calendar: `D:\marketing\calendar.md`)
 - Website: `D:\heykakaa-web\website-plan.md`
 
 ## 1. Purpose

@@ -1,5 +1,15 @@
 # Rooko project context
 
+## Version status (2026-12-12)
+
+- Version 1 is complete. The final v1 build is `1.0.1+2`, git tag `v1.0.1`, on Google Play as `com.heykakaa.rooko`. Summary: `docs/release/README.md`. Full v1 work log: `docs/history/v1-progress.md`.
+- User decision 2026-12-12: everything built from now on ships as version 2. Do not add features under 1.x. Bump `pubspec.yaml` to 2.x with the first v2 release build.
+- Sections below are durable v1 decisions; they stay in force for v2 unless a newer entry or the PRD/SRS changes them.
+
+## Screen-recording evidence (2026-12-07)
+
+- `screen-recordings/REC-SMS/` and `screen-recordings/REC-SS-AUTO/` contain Android emulator demos using injected fictional SMS. Their delivered clips blur sender, bank, reference, and merchant details. At the user's request, they have no bottom banner; their MP4 title metadata and `screen-recordings/README.md` identify them as simulated. Auto Sync logged the injected expense, but no UPI payment occurred; these clips remain separate from the real-transaction S1 evidence requested in the PDF.
+
 ## RevenueCat billing (2026-12-05)
 
 - User chose RevenueCat for server-side purchase verification. RevenueCat project "Rooko" (`6312d333`) has the Play Store app `com.heykakaa.rooko`, products `rooko_pro:monthly`, `rooko_pro:yearly` (backwards compatible, so Play promo codes can target it) and `rooko_pro_lifetime`, entitlement `pro`, and current offering `default` ($rc_annual, $rc_monthly, $rc_lifetime). The app uses `RevenueCatProBillingService` when built with `--dart-define=REVENUECAT_ANDROID_API_KEY=goog_...`; otherwise it falls back to `InAppPurchaseProBillingService`. Restore calls RevenueCat restore.
@@ -144,7 +154,9 @@
 - Android host/native code: `android/`
 - CSS token mirror: `web/global.css`
 - Agent skills: `.agents/skills/`
-- Current project status: `progress.md`
+- Current project status: `progress.md` (v1 log: `docs/history/v1-progress.md`)
+- Releases: `docs/release/README.md`
+- Rook art generators: `tool/rook_art/`
 
 ## Screen implementation decision (2026-11-11)
 

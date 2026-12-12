@@ -3,13 +3,13 @@ $drawingAssembly = [System.Drawing.Bitmap].Assembly.Location
 $drawingPrimitivesAssembly = [System.Drawing.Color].Assembly.Location
 $gdiAssembly = Join-Path (Split-Path $drawingAssembly) 'System.Private.Windows.GdiPlus.dll'
 $windowsCoreAssembly = Join-Path (Split-Path $drawingAssembly) 'System.Private.Windows.Core.dll'
-$repoRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $rookReferencePath = Join-Path $repoRoot 'assets/rook/brand-studies/sleep-routine-rook-exact-reference.png'
-$rookPath = Join-Path $repoRoot 'docs/mockups/sleep-routine-rook-exact-transparent.png'
+$rookPath = Join-Path $repoRoot 'docs/design/mockups/sleep-routine-rook-exact-transparent.png'
 $regularFontPath = Join-Path $repoRoot 'assets/fonts/GoogleSans-Regular.ttf'
 $mediumFontPath = Join-Path $repoRoot 'assets/fonts/GoogleSans-Medium.ttf'
 $semiBoldFontPath = Join-Path $repoRoot 'assets/fonts/GoogleSans-SemiBold.ttf'
-$outputDirectory = Join-Path $repoRoot 'docs/mockups'
+$outputDirectory = Join-Path $repoRoot 'docs/design/mockups'
 $outputPath = Join-Path $outputDirectory 'sleep-routine-blocker.png'
 
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null

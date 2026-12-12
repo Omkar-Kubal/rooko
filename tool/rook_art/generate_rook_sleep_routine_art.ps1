@@ -5,7 +5,7 @@ $gdiAssembly = Join-Path (Split-Path $drawingAssembly) 'System.Private.Windows.G
 $windowsCoreAssembly = Join-Path (Split-Path $drawingAssembly) 'System.Private.Windows.Core.dll'
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $readyPath = Join-Path $repoRoot 'assets/rook/rook-ready-transparent.png'
 $mainPngPath = Join-Path $repoRoot 'assets/rook/rook-sleep-routine-transparent.png'
 $bubblePngPath = Join-Path $repoRoot 'assets/rook/rook-sleep-routine-bubble-overlay.png'

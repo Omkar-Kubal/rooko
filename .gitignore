@@ -87,3 +87,7 @@ app.*.map.json
 # RevenueCat public SDK key for builds (--dart-define-from-file=dart_defines.json).
 /dart_defines.json
 /android/.kotlin/
+
+# Local device recordings (large MP4s, some for other apps); only the index is tracked.
+/screen-recordings/**
+!/screen-recordings/README.md

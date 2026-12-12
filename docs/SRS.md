@@ -1,6 +1,6 @@
 # Rooko — Android software requirements specification
 
-**Version:** 0.3 draft · **Date:** 14 November 2026 · **Companion:** [PRD](PRD.md) · **Status:** Current Rook and progress scope revised; Daily count limit with feed pause (FR-078) active since 2026-11-28; overrides and challenges deferred
+**Version:** 1.0 (matches shipped app 1.0.1, tag `v1.0.1`; new requirements target app version 2) · **Date:** 14 November 2026, release status updated 12 December 2026 · **Companion:** [PRD](PRD.md) · **Status:** Current Rook and progress scope revised; Daily count limit with feed pause (FR-078) active since 2026-11-28; overrides and challenges deferred
 
 ## 1. Scope, terms, and authority
 

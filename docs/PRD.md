@@ -1,6 +1,6 @@
 # Rooko — Android product requirements document
 
-**Status:** Draft with end-version scope defined · **Date:** 4 November 2026 · **Platform:** Android · **Basis:** BrainPal APK `22.1.644` research plus new product decisions
+**Status:** Version 1 shipped (1.0.1, tagged `v1.0.1`, 2026-12-12); new scope targets version 2 · **Date:** 4 November 2026, release status updated 12 December 2026 · **Platform:** Android · **Basis:** BrainPal APK `22.1.644` research plus new product decisions
 
 ## 1. Brand and product direction
 

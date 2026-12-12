@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '..', '..');
 const source = readFileSync(resolve(root, 'assets/rook/rook-sleeping-selected-source.png'));
 const encoded = source.toString('base64');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="230" height="230" viewBox="0 0 230 230" role="img" aria-label="Sleeping Rook with closed eyes, a cloud, and a small z">

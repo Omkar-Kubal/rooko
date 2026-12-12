@@ -1,17 +1,17 @@
-// Build a dedicated Sleeping Rive review asset from the verified shared
-// binary. The default pose uses the selected transparent Sleeping render; a
-// slightly flatter closed-eye line appears during the brief blink.
+// Build a dedicated Victorious Rive review asset from the verified shared
+// binary. The default pose uses the matching SVG render; a restrained closed
+// eye line appears inside each fixed lens during the brief blink.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '..', '..');
 const read = (path) => readFileSync(resolve(root, path));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const source = read('assets/rook/rook.riv');
 const expectedSource = '6cdb023f9c949112c7478d11c0d21d97c3e70c2309fef52d21f977adf960635a';
 if (sha(source) !== expectedSource) {
-  throw new Error('Shared Rive binary changed; inspect before rebuilding Sleeping');
+  throw new Error('Shared Rive binary changed; inspect before rebuilding Victorious');
 }
 
 function varuint(number) {
@@ -53,14 +53,14 @@ const opacityTrack = (object, frames) => Buffer.concat([
   Buffer.from([0x19, 0x33, object, 0x00, 0x1a, 0x35, 0x12, 0x00]),
   ...frames.map(([frame, value]) => keyframe(frame, value)),
 ]);
-const name = Buffer.from('Sleeping Blink');
+const name = Buffer.from('Victorious Blink');
 const animation = Buffer.concat([
   Buffer.from([0x1f, 0x39]), varuint(240),
   Buffer.from([0x3b, 0x01, 0x37]), varuint(name.length), name, Buffer.from([0]),
   opacityTrack(0x26, [[0, 0]]),
   opacityTrack(0x28, [[0, 0]]),
-  opacityTrack(0x2a, [[0, 0], [112, 0], [116, 1], [128, 1], [134, 0], [240, 0]]), // sleeping eye overlay
-  opacityTrack(0x2c, [[0, 1]]), // Sleeping art beneath the eye overlay
+  opacityTrack(0x2a, [[0, 0], [112, 0], [116, 1], [119, 1], [123, 0], [240, 0]]), // closed eye marks
+  opacityTrack(0x2c, [[0, 1]]), // Victorious art beneath the eye overlay
   opacityTrack(0x2e, [[0, 0]]),
   opacityTrack(0x30, [[0, 0]]),
   opacityTrack(0x02, [[0, 0]]),
@@ -82,11 +82,11 @@ if (!file.subarray(start, startName).equals(Buffer.from([0x1f, 0x39, 0xf0, 0x01,
 file = Buffer.concat([file.subarray(0, start), animation, file.subarray(end)]);
 file = replaceImage(file,
   'assets/rook/rook-injured-transparent.png',
-  'assets/rook/rook-sleeping-transparent.png');
+  'assets/rook/rook-victorious-transparent.png');
 file = replaceImage(file,
   'assets/rook/rook-injured-blink-overlay.png',
-  'assets/rook/rook-sleeping-eye-blink-overlay.png');
+  'assets/rook/rook-victorious-eye-blink-overlay.png');
 
-const output = resolve(root, 'assets/rook/rook-sleeping.riv');
+const output = resolve(root, 'assets/rook/rook-victorious.riv');
 writeFileSync(output, file);
 console.log(`Wrote ${output} (${file.length} bytes, sha256 ${sha(file)})`);

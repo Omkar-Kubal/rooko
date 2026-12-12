@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '..', '..');
 const ready = readFileSync(resolve(root, 'assets/rook/rook-victorious-ready-base.png'));
 const encoded = ready.toString('base64');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="230" height="230" viewBox="0 0 1254 1254" role="img" aria-label="Victorious Rook wearing angled sunglasses">

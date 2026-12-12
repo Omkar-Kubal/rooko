@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, '..', '..');
 const read = (path) => readFileSync(resolve(root, path));
 const base = read('archive/rook/ready-strained-injured-before-queasy/rook.riv');
 const expectedBase = '8dacba856c7745b8986e9208c16d2f1fdff7ca4b68ac08adbba2d2ee53946dfd';
