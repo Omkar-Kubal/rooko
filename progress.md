@@ -1,5 +1,15 @@
 # Rooko project progress
 
+## Play Store campaign redesign (replanning, 2026-11-19)
+
+- User rejected the current eight-image contact sheet for weak marketing hierarchy, absent Rooko wordmark, and tiny Rook branding. Existing PNGs are draft assets and should not be uploaded.
+- Reviewed the contact sheet, current Today export, original Rook artwork, product copy, and Play constraints. Product Design ideation produced three independent first-image visual directions: white editorial scorecard, dark Rook-led campaign, and app-first type strip. The app-first direction best preserves prominent actual UI and thumbnail legibility; page-by-page copy/layout choices are being presented for user selection before rebuilding exports.
+- User feedback superseded the app-first recommendation: Rook must be the main visual focus on all eight pages. Generated three revised Rook-first concepts (white center-stage, dark Rook hero, white Meet Rook poster). The dark Rook hero is the strongest proposed campaign system; selection remains open. No upload PNGs or capture code changed.
+- Further page-1 feedback: keep copy simple and mostly small; enlarge only the element that needs emphasis. Generated three new page-1 concepts: Quiet Count (34 leads), One Phrase (ONE COUNT leads), and Mascot Does the Talking (Rook leads with restrained text). Awaiting selection before rebuilding the actual Flutter-derived PNG.
+- User rejected all three simplified page-1 concepts. Generated a structurally different third exploration: Inside the Score (Rook and 34 side by side in an integrated Today composition), Split Cover (light UI column against a large Rook close-up), and Layered Count Cover (Rook overlaps the oversized 34 in full-bleed Today UI). Awaiting user selection or further direction; no upload assets changed.
+- User rejected the third exploration and clarified the key brand constraint: designing around Rook does not mean increasing Rook's size. The next page-1 exploration will keep Rook at a natural scale and use wordmark, copy, placement, and consistent composition for brand recognition.
+- Generated three page-1 concepts with natural-size Rook: compact identity header, vertical identity rail, and small signature stamp. This exploration is for visual selection only; existing Play PNGs and capture code remain unchanged. The key preference is recorded in `context.md` for subsequent pages.
+
 ## Play Store phone screenshots (implemented, 2026-11-19)
 
 - Exported eight numbered English phone PNGs to `store/play/phone/en-US/` from actual Flutter widgets in a test-only branded capture harness. The first three use internally consistent, visibly labeled illustrative counts (Today 34 = Instagram 19 + YouTube 15; six Day buckets sum to 34; seven Week bars sum to 337). Onboarding preview retains its PREVIEW badge; no user data, third-party feed content, production fixture, or release behavior was changed.
