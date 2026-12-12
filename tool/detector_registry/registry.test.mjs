@@ -63,6 +63,29 @@ function validationEvidence(reportId = 'youtube-21-45-82-validation') {
   };
 }
 
+function sleepRoutineProfile(overrides = {}) {
+  return {
+    profileId: 'instagram.reels.feed.457',
+    packageName: instagram,
+    versionName: '457.0.0.55.73',
+    requiredFeedMarkerViewIds: [
+      `${instagram}:id/root_clips_layout`,
+      `${instagram}:id/clips_viewer_view_pager`,
+    ],
+    excludedFeedMarkerViewIds: [`${instagram}:id/comments_sheet`],
+    validation: {
+      reportId: 'instagram-457-sleep-feed-validation',
+      feedCases: 200,
+      nonFeedCases: 100,
+      deviceFamilies: 3,
+      precisionPercent: 98,
+      recallPercent: 90,
+      falsePauses: 0,
+    },
+    ...overrides,
+  };
+}
+
 function v2PayloadWith(entries, profiles = [youtubeProfile()], overrides = {}) {
   return Buffer.from(JSON.stringify({
     schemaVersion: 2,
@@ -273,6 +296,177 @@ test('requires passing signed validation evidence for every supported v2 version
   expectInvalid(v2PayloadWith([{ ...supported, validation: null }]));
 });
 
+test('accepts independent schema v3 Sleep Routine profiles for catalogued app versions', () => {
+  const payload = payloadWith(
+    [catalogued(instagram, '457.0.0.55.73')],
+    {
+      schemaVersion: 3,
+      profiles: [],
+      sleepRoutineProfiles: [sleepRoutineProfile()],
+    },
+  );
+
+  const parsed = validateRegistryPayload(payload);
+
+  assert.equal(parsed.schemaVersion, 3);
+  assert.equal(parsed.sleepRoutineProfiles[0].versionName, '457.0.0.55.73');
+  assert.deepEqual(parsed.sleepRoutineProfiles[0].requiredFeedMarkerViewIds, [
+    `${instagram}:id/root_clips_layout`,
+    `${instagram}:id/clips_viewer_view_pager`,
+  ]);
+});
+
+test('Sleep Routine resource names use the scanner-compatible 80 character bound', () => {
+  for (const field of ['requiredFeedMarkerViewIds', 'excludedFeedMarkerViewIds']) {
+    const atLimit = sleepRoutineProfile({
+      [field]: [`${instagram}:id/a${'b'.repeat(79)}`],
+    });
+    assert.doesNotThrow(() => validateRegistryPayload(payloadWith(
+      [catalogued(instagram, atLimit.versionName)],
+      { schemaVersion: 3, profiles: [], sleepRoutineProfiles: [atLimit] },
+    )));
+
+    const overLimit = sleepRoutineProfile({
+      [field]: [`${instagram}:id/a${'b'.repeat(80)}`],
+    });
+    expectInvalid(payloadWith(
+      [catalogued(instagram, overLimit.versionName)],
+      { schemaVersion: 3, profiles: [], sleepRoutineProfiles: [overLimit] },
+    ));
+  }
+});
+
+test('rejects Sleep Routine profiles without exact catalogued versions or with disabled versions', () => {
+  const profile = sleepRoutineProfile();
+  const withoutVersion = payloadWith([], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [profile],
+  });
+  expectInvalid(withoutVersion);
+
+  const disabledVersion = payloadWith([
+    { ...catalogued(instagram, profile.versionName), status: 'disabled' },
+  ], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [profile],
+  });
+  expectInvalid(disabledVersion);
+});
+
+test('rejects invalid Sleep Routine profile IDs and insufficient feed validation', () => {
+  const invalidProfileId = sleepRoutineProfile({ profileId: 'Instagram Reels 457' });
+  expectInvalid(payloadWith([catalogued(instagram, invalidProfileId.versionName)], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [invalidProfileId],
+  }));
+
+  for (const validation of [
+    { ...sleepRoutineProfile().validation, feedCases: 199 },
+    { ...sleepRoutineProfile().validation, nonFeedCases: 99 },
+    { ...sleepRoutineProfile().validation, deviceFamilies: 2 },
+    { ...sleepRoutineProfile().validation, precisionPercent: 97.99 },
+    { ...sleepRoutineProfile().validation, recallPercent: 89.99 },
+    { ...sleepRoutineProfile().validation, falsePauses: 1 },
+  ]) {
+    const insufficient = sleepRoutineProfile({ validation });
+    expectInvalid(payloadWith([catalogued(instagram, insufficient.versionName)], {
+      schemaVersion: 3,
+      profiles: [],
+      sleepRoutineProfiles: [insufficient],
+    }));
+  }
+
+  const crossPackageMarker = sleepRoutineProfile({
+    requiredFeedMarkerViewIds: ['com.google.android.youtube:id/reel_player_page_container'],
+  });
+  expectInvalid(payloadWith([catalogued(instagram, crossPackageMarker.versionName)], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [crossPackageMarker],
+  }));
+
+  const overlappingMarkers = sleepRoutineProfile({
+    excludedFeedMarkerViewIds: [`${instagram}:id/root_clips_layout`],
+  });
+  expectInvalid(payloadWith([catalogued(instagram, overlappingMarkers.versionName)], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [overlappingMarkers],
+  }));
+
+  const duplicatedMarkers = sleepRoutineProfile({
+    requiredFeedMarkerViewIds: [
+      `${instagram}:id/root_clips_layout`,
+      `${instagram}:id/root_clips_layout`,
+    ],
+  });
+  expectInvalid(payloadWith([catalogued(instagram, duplicatedMarkers.versionName)], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [duplicatedMarkers],
+  }));
+
+  const duplicateVersionProfile = sleepRoutineProfile({ profileId: 'instagram.reels.feed.457.copy' });
+  expectInvalid(payloadWith([catalogued(instagram, duplicateVersionProfile.versionName)], {
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [sleepRoutineProfile(), duplicateVersionProfile],
+  }));
+});
+
+test('builds a schema v3 payload with separate Sleep Routine profile data', () => {
+  const catalog = Buffer.from(JSON.stringify({
+    schemaVersion: 3,
+    profiles: [],
+    sleepRoutineProfiles: [sleepRoutineProfile()],
+    entries: [catalogued(instagram, '457.0.0.55.73')],
+  }));
+
+  const payloadBytes = buildRegistryPayload(catalog, {
+    sequence: 9,
+    previousSequence: 8,
+    nowMillis: now * 1000,
+  });
+  const payload = JSON.parse(payloadBytes.toString('utf8'));
+
+  assert.equal(payload.schemaVersion, 3);
+  assert.deepEqual(payload.sleepRoutineProfiles, [sleepRoutineProfile()]);
+  assert.equal(validateRegistryPayload(payloadBytes, {
+    previousSequence: 8,
+    nowMillis: now * 1000,
+  }).sleepRoutineProfiles.length, 1);
+});
+
+test('schema v3 keeps existing count-profile validation and mapping intact', () => {
+  const supported = {
+    ...catalogued(youtube),
+    status: 'supported',
+    profileId: 'youtube.shorts.structure.v1',
+    validation: validationEvidence(),
+  };
+  const payload = payloadWith([supported], {
+    schemaVersion: 3,
+    profiles: [youtubeProfile()],
+    sleepRoutineProfiles: [],
+  });
+
+  const parsed = validateRegistryPayload(payload);
+
+  assert.equal(parsed.entries[0].status, 'supported');
+  assert.equal(parsed.profiles[0].profileId, 'youtube.shorts.structure.v1');
+  assert.throws(() => validateRegistryPayload(payloadWith([{
+    ...supported,
+    validation: { ...validationEvidence(), stationaryRepeats: 1 },
+  }], {
+    schemaVersion: 3,
+    profiles: [youtubeProfile()],
+    sleepRoutineProfiles: [],
+  })), RegistryPayloadError);
+});
+
 test('publisher will not emit a supported version without passing evidence', () => {
   const catalogBytes = Buffer.from(JSON.stringify({
     schemaVersion: 2,
@@ -430,6 +624,44 @@ test('publisher CLI signs and verifies schema v2 remote profile data', () => {
     assert.equal(verified.schemaVersion, 2);
     assert.equal(verified.entries[0].profileId, 'youtube.shorts.structure.v1');
     assert.equal(verified.profiles[0].strategyId, 'accessibility_structure_v1');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('publisher CLI signs and verifies schema v3 Sleep Routine profile data', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'rooko-sleep-profiles-'));
+  try {
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const privateKeyPath = join(directory, 'private.pem');
+    const catalogPath = join(directory, 'catalog.json');
+    const outputPath = join(directory, 'registry.json');
+    writeFileSync(privateKeyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+    writeFileSync(catalogPath, JSON.stringify({
+      schemaVersion: 3,
+      profiles: [],
+      sleepRoutineProfiles: [sleepRoutineProfile()],
+      entries: [catalogued(instagram, '457.0.0.55.73')],
+    }));
+
+    const result = spawnSync(process.execPath, [
+      'tool/detector_registry/publish_registry.mjs',
+      '--catalog', catalogPath,
+      '--private-key', privateKeyPath,
+      '--sequence', '9',
+      '--previous-sequence', '8',
+      '--output', outputPath,
+    ], { encoding: 'utf8' });
+
+    assert.equal(result.status, 0, result.stderr);
+    const publicKeyBase64 = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+    const verified = verifySignedRegistry(readFileSync(outputPath, 'utf8'), publicKeyBase64, {
+      previousSequence: 8,
+      nowMillis: now * 1000,
+    });
+    assert.equal(verified.schemaVersion, 3);
+    assert.equal(verified.entries[0].status, 'catalogued');
+    assert.equal(verified.sleepRoutineProfiles[0].profileId, 'instagram.reels.feed.457');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

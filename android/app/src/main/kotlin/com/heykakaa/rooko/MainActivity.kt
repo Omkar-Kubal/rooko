@@ -20,6 +20,7 @@ import java.util.UUID
 
 class MainActivity : FlutterActivity() {
     private lateinit var trackingChannel: MethodChannel
+    private lateinit var sleepRoutineChannel: MethodChannel
     private val detectorVersionRegistry by lazy { DetectorVersionRegistry(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +49,126 @@ class MainActivity : FlutterActivity() {
             TRACKING_CHANNEL,
         )
         trackingChannel.setMethodCallHandler(::handleTrackingMethod)
+        sleepRoutineChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SLEEP_ROUTINE_CHANNEL,
+        )
+        sleepRoutineChannel.setMethodCallHandler(::handleSleepRoutineMethod)
+    }
+
+    private fun handleSleepRoutineMethod(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            val store = SleepRoutineStore(applicationContext)
+            when (call.method) {
+                "getSnapshot" -> result.success(buildSleepRoutineSnapshot(store))
+                "saveSchedule" -> {
+                    val input = call.argument<Map<String, Any?>>("schedule")
+                        ?: throw IllegalArgumentException("A schedule is required")
+                    val schedule = SleepRoutineSchedule(
+                        enabled = input["enabled"] as? Boolean ?: false,
+                        targetAppIds = (input["targetAppIds"] as? List<*>)
+                            .orEmpty().filterIsInstance<String>().toSet(),
+                        weekdays = (input["weekdays"] as? List<*>)
+                            .orEmpty().mapNotNull { value ->
+                                (value as? Number)?.toInt()?.let {
+                                    runCatching { java.time.DayOfWeek.of(it) }.getOrNull()
+                                }
+                            }.toSet(),
+                        startMinuteOfDay = (input["startMinuteOfDay"] as? Number)?.toInt()
+                            ?: SleepRoutineSchedule.DEFAULT_START_MINUTE,
+                        endMinuteOfDay = (input["endMinuteOfDay"] as? Number)?.toInt()
+                            ?: SleepRoutineSchedule.DEFAULT_END_MINUTE,
+                    )
+                    if (schedule.enabled && !store.load().disclosureAccepted) {
+                        throw IllegalStateException("Sleep Routine disclosure is required")
+                    }
+                    store.saveSchedule(schedule)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "setDisclosureConsent" -> {
+                    store.setDisclosureConsent(call.argument<Boolean>("accepted") == true)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "setEnabled" -> {
+                    store.setEnabled(call.argument<Boolean>("enabled") == true)
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(null)
+                }
+                "cancelCurrentOccurrence" -> {
+                    val cancelled = store.cancelCurrentOccurrence()
+                    SelectedAppAccessibilityService.updateSleepRoutineState(this)
+                    result.success(cancelled?.toString())
+                }
+                "openAccessibilitySettings" -> result.success(openSleepRoutineAccessibilitySettings())
+                else -> result.notImplemented()
+            }
+        } catch (error: Exception) {
+            result.error(
+                "SLEEP_ROUTINE_ERROR",
+                error.message ?: "Sleep Routine request failed.",
+                null,
+            )
+        }
+    }
+
+    private fun buildSleepRoutineSnapshot(store: SleepRoutineStore): Map<String, Any?> {
+        val now = java.time.ZonedDateTime.now()
+        val state = store.load(now)
+        val registry = detectorVersionRegistry.readVerified()
+        val targets = SupportedAppsNative.all.associate { app ->
+            val versionName = installedVersion(app.packageName)
+            app.appId to mapOf(
+                "installed" to (versionName != null),
+                "profileSupported" to (versionName != null &&
+                    SleepRoutineFeedProfiles.forVersion(app.packageName, versionName, registry) != null),
+            )
+        }
+        val accessibilityEnabled = SelectedAppAccessibilityService.isEnabled(this)
+        val serviceOperational = SelectedAppAccessibilityService.isOperational()
+        val missingProfile = state.schedule.targetAppIds.any { appId ->
+            val target = targets[appId] as? Map<*, *>
+            target?.get("profileSupported") != true
+        }
+        val status = when {
+            !state.schedule.enabled -> "disabled"
+            !state.disclosureAccepted -> "needsConsent"
+            !accessibilityEnabled -> "needsAccessibility"
+            !serviceOperational -> "serviceUnavailable"
+            missingProfile -> "unsupportedProfile"
+            SelectedAppAccessibilityService.isSleepRoutineOverlayUnavailable() -> "overlayUnavailable"
+            else -> "ready"
+        }
+        val nextWindow = SleepRoutineScheduleEvaluator.nextWindow(
+            state.schedule,
+            now,
+            state.cancelledOccurrenceStartDates,
+        )
+        return mapOf(
+            "schemaVersion" to 1,
+            "schedule" to mapOf(
+                "enabled" to state.schedule.enabled,
+                "targetAppIds" to state.schedule.targetAppIds.sorted(),
+                "weekdays" to state.schedule.weekdays.map { it.value }.sorted(),
+                "startMinuteOfDay" to state.schedule.startMinuteOfDay,
+                "endMinuteOfDay" to state.schedule.endMinuteOfDay,
+            ),
+            "disclosureAccepted" to state.disclosureAccepted,
+            "accessibilityEnabled" to accessibilityEnabled,
+            "serviceOperational" to serviceOperational,
+            "status" to status,
+            "targets" to targets,
+            "nextWindowStartMillis" to nextWindow?.startsAt?.toInstant()?.toEpochMilli(),
+            "nextWindowEndMillis" to nextWindow?.endsAt?.toInstant()?.toEpochMilli(),
+        )
+    }
+
+    private fun openSleepRoutineAccessibilitySettings(): Boolean = try {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun handleTrackingMethod(call: MethodCall, result: MethodChannel.Result) {
@@ -622,6 +743,7 @@ class MainActivity : FlutterActivity() {
         private const val SPLASH_SCREEN_MIN_DURATION_MILLIS = 1_500L
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
+        private const val SLEEP_ROUTINE_CHANNEL = "com.heykakaa.rooko/sleep_routine_v1"
         const val ITEM_IDENTITY_SALT_KEY = "item_identity_salt"
         const val PROGRESS_SCHEMA_VERSION = 1
         private const val SUPPORT_EMAIL = "omkarkubal@protonmail.com"

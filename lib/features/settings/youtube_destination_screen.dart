@@ -4,6 +4,7 @@ import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import '../../core/models/youtube_destination.dart';
+import 'focus_tool_sheet_header.dart';
 import 'youtube_destination_repository.dart';
 
 typedef YoutubeDestinationOpener = Future<bool> Function(String url);
@@ -20,6 +21,7 @@ class YoutubeDestinationScreen extends StatefulWidget {
     this.repository,
     this.openInBrowser,
     this.onSuccessfulLaunch,
+    this.inBottomSheet = false,
   });
 
   final YoutubeDestinationRepository? repository;
@@ -28,6 +30,7 @@ class YoutubeDestinationScreen extends StatefulWidget {
   final YoutubeAppOpener openYoutubeApp;
   final YoutubeBrowserOpener? openInBrowser;
   final VoidCallback? onSuccessfulLaunch;
+  final bool inBottomSheet;
 
   @override
   State<YoutubeDestinationScreen> createState() =>
@@ -283,6 +286,213 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = _loading
+        ? const Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Loading saved YouTube destinations',
+            ),
+          )
+        : _loadFailed
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.x6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Saved YouTube destinations are unavailable right now.',
+                    style: AppTypography.body,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.x3),
+                  FilledButton(
+                    onPressed: () {
+                      setState(() => _loading = true);
+                      _loadDestinations();
+                    },
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.x4,
+              AppSpacing.x3,
+              AppSpacing.x4,
+              AppSpacing.x8,
+            ),
+            children: [
+              Text(
+                'Choose a saved video, playlist, or channel, or search YouTube.',
+                style: AppTypography.body,
+              ),
+              const SizedBox(height: AppSpacing.x2),
+              Text(
+                'YouTube controls search results and later browsing. Results may include Shorts.',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x3),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  key: const ValueKey('youtube-add-destination'),
+                  onPressed: () => _openEditor(),
+                  icon: const AppIcon(icon: AppIcons.add),
+                  label: const Text('Add destination'),
+                ),
+              ),
+              if (_destinations.isEmpty) ...[
+                const SizedBox(height: AppSpacing.x3),
+                Card(
+                  color: colors.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.x6),
+                    child: Column(
+                      children: [
+                        const AppIcon(
+                          icon: AppIcons.externalLink,
+                          size: AppIconSizes.large,
+                        ),
+                        const SizedBox(height: AppSpacing.x3),
+                        Text(
+                          'No destinations saved yet.',
+                          style: AppTypography.cardTitle,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: AppSpacing.x3),
+                Card(
+                  color: colors.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < _destinations.length; index++)
+                        Column(
+                          children: [
+                            if (index > 0) const Divider(height: 1, indent: 72),
+                            _destinationTile(_destinations[index], index),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.x4),
+              TextField(
+                key: const ValueKey('youtube-search-field'),
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  labelText: 'Search YouTube',
+                  hintText: 'Search videos, channels, or playlists',
+                  counterText: '',
+                ),
+                onChanged: (_) {
+                  if (_searchFailed || _browserUnavailable) {
+                    setState(() {
+                      _searchFailed = false;
+                      _browserUnavailable = false;
+                      _failedQuery = null;
+                    });
+                  }
+                },
+                onSubmitted: (_) => _startSearch(),
+              ),
+              const SizedBox(height: AppSpacing.x2),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.icon(
+                  key: const ValueKey('youtube-search-button'),
+                  onPressed: _searching ? null : () => _startSearch(),
+                  icon: _searching
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const AppIcon(icon: AppIcons.externalLink),
+                  label: Text(_searching ? 'Opening…' : 'Search YouTube'),
+                ),
+              ),
+              if (_searchFailed) ...[
+                const SizedBox(height: AppSpacing.x3),
+                Text(
+                  'YouTube couldn’t open this search.',
+                  style: AppTypography.body,
+                ),
+                if (_browserUnavailable) ...[
+                  const SizedBox(height: AppSpacing.x2),
+                  Text(
+                    'No browser could open this search.',
+                    style: AppTypography.supporting.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.x2),
+                Wrap(
+                  spacing: AppSpacing.x2,
+                  runSpacing: AppSpacing.x1,
+                  children: [
+                    OutlinedButton(
+                      key: const ValueKey('youtube-search-retry'),
+                      onPressed: _searching
+                          ? null
+                          : () => _startSearch(query: _failedQuery),
+                      child: const Text('Retry'),
+                    ),
+                    OutlinedButton(
+                      key: const ValueKey('youtube-search-open-browser'),
+                      onPressed: _openFailedSearchInBrowser,
+                      child: const Text('Open in browser'),
+                    ),
+                    TextButton(
+                      key: const ValueKey('youtube-search-open-app'),
+                      onPressed: _openNormally,
+                      child: const Text('Open YouTube normally'),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: AppSpacing.x3),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('youtube-open-app'),
+                  onPressed: _openNormally,
+                  icon: const AppIcon(icon: AppIcons.externalLink),
+                  label: const Text('Open YouTube normally'),
+                ),
+              ),
+            ],
+          );
+
+    if (widget.inBottomSheet) {
+      return ColoredBox(
+        color: colors.surface,
+        child: SafeArea(
+          child: Column(
+            children: [
+              const FocusToolSheetHeader(title: 'Long video'),
+              Expanded(child: content),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -294,207 +504,9 @@ class _YoutubeDestinationScreenState extends State<YoutubeDestinationScreen> {
             size: AppIconSizes.large,
           ),
         ),
-        title: Text('Long videos', style: AppTypography.pageTitle),
+        title: Text('Long video', style: AppTypography.pageTitle),
       ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Loading saved YouTube destinations',
-                ),
-              )
-            : _loadFailed
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.x6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Saved YouTube destinations are unavailable right now.',
-                        style: AppTypography.body,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: AppSpacing.x3),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() => _loading = true);
-                          _loadDestinations();
-                        },
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.x4,
-                  AppSpacing.x3,
-                  AppSpacing.x4,
-                  AppSpacing.x8,
-                ),
-                children: [
-                  Text(
-                    'Choose a saved video, playlist, or channel, or search YouTube.',
-                    style: AppTypography.body,
-                  ),
-                  const SizedBox(height: AppSpacing.x2),
-                  Text(
-                    'YouTube controls search results and later browsing. Results may include Shorts.',
-                    style: AppTypography.supporting.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.x3),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      key: const ValueKey('youtube-add-destination'),
-                      onPressed: () => _openEditor(),
-                      icon: const AppIcon(icon: AppIcons.add),
-                      label: const Text('Add destination'),
-                    ),
-                  ),
-                  if (_destinations.isEmpty) ...[
-                    const SizedBox(height: AppSpacing.x3),
-                    Card(
-                      color: colors.surfaceContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.x6),
-                        child: Column(
-                          children: [
-                            const AppIcon(
-                              icon: AppIcons.externalLink,
-                              size: AppIconSizes.large,
-                            ),
-                            const SizedBox(height: AppSpacing.x3),
-                            Text(
-                              'No destinations saved yet.',
-                              style: AppTypography.cardTitle,
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: AppSpacing.x3),
-                    Card(
-                      color: colors.surfaceContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                      ),
-                      child: Column(
-                        children: [
-                          for (
-                            var index = 0;
-                            index < _destinations.length;
-                            index++
-                          )
-                            Column(
-                              children: [
-                                if (index > 0)
-                                  const Divider(height: 1, indent: 72),
-                                _destinationTile(_destinations[index], index),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.x4),
-                  TextField(
-                    key: const ValueKey('youtube-search-field'),
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      labelText: 'Search YouTube',
-                      hintText: 'Search videos, channels, or playlists',
-                      counterText: '',
-                    ),
-                    onChanged: (_) {
-                      if (_searchFailed || _browserUnavailable) {
-                        setState(() {
-                          _searchFailed = false;
-                          _browserUnavailable = false;
-                          _failedQuery = null;
-                        });
-                      }
-                    },
-                    onSubmitted: (_) => _startSearch(),
-                  ),
-                  const SizedBox(height: AppSpacing.x2),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      key: const ValueKey('youtube-search-button'),
-                      onPressed: _searching ? null : () => _startSearch(),
-                      icon: _searching
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const AppIcon(icon: AppIcons.externalLink),
-                      label: Text(_searching ? 'Opening…' : 'Search YouTube'),
-                    ),
-                  ),
-                  if (_searchFailed) ...[
-                    const SizedBox(height: AppSpacing.x3),
-                    Text(
-                      'YouTube couldn’t open this search.',
-                      style: AppTypography.body,
-                    ),
-                    if (_browserUnavailable) ...[
-                      const SizedBox(height: AppSpacing.x2),
-                      Text(
-                        'No browser could open this search.',
-                        style: AppTypography.supporting.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.x2),
-                    Wrap(
-                      spacing: AppSpacing.x2,
-                      runSpacing: AppSpacing.x1,
-                      children: [
-                        OutlinedButton(
-                          key: const ValueKey('youtube-search-retry'),
-                          onPressed: _searching
-                              ? null
-                              : () => _startSearch(query: _failedQuery),
-                          child: const Text('Retry'),
-                        ),
-                        OutlinedButton(
-                          key: const ValueKey('youtube-search-open-browser'),
-                          onPressed: _openFailedSearchInBrowser,
-                          child: const Text('Open in browser'),
-                        ),
-                        TextButton(
-                          key: const ValueKey('youtube-search-open-app'),
-                          onPressed: _openNormally,
-                          child: const Text('Open YouTube normally'),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: AppSpacing.x3),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const ValueKey('youtube-open-app'),
-                      onPressed: _openNormally,
-                      icon: const AppIcon(icon: AppIcons.externalLink),
-                      label: const Text('Open YouTube normally'),
-                    ),
-                  ),
-                ],
-              ),
-      ),
+      body: SafeArea(child: content),
     );
   }
 

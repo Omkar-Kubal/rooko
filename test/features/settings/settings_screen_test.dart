@@ -17,50 +17,95 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
-    await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+    expect(
+      find.text('Creator, Hashtag, Long video, and Sleep routine'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
     expect(find.text('Focus tools'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('focus-tools-creator-shelf')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Creator shelf'), findsOneWidget);
+    expect(find.text('Creator shelf'), findsNWidgets(2));
     expect(find.text('No creators saved yet.'), findsOneWidget);
+  });
+
+  testWidgets('only the Focus tools CTA is actionable', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(tester, FakeSettingsPlatform());
+
+    final tile = tester.widget<ListTile>(
+      find.byKey(const ValueKey('settings-focus-tools')),
+    );
+    expect(tile.onTap, isNull);
+    expect(
+      find.byKey(const ValueKey('settings-focus-tools-open')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('focus-tools-purposeful-launch')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('focus-tools-creator-shelf')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('focus-tools-hashtag-shelf')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('focus-tools-long-video')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('focus-tools-sleep-routine')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('focus-tools-purposeful-launch')),
+      findsNothing,
+    );
   });
 
   testWidgets('opens the Hashtag shelf from Focus tools', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
-    await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('focus-tools-hashtag-shelf')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hashtag shelf'), findsOneWidget);
+    expect(find.text('Hashtag shelf'), findsNWidgets(2));
     expect(find.text('No hashtags saved yet.'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Focus tools'), findsOneWidget);
   });
 
-  testWidgets('opens Purposeful Launch from Settings Focus tools', (
-    tester,
-  ) async {
+  testWidgets('opens Long video directly from Focus tools', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await _pumpSettings(tester, FakeSettingsPlatform());
 
-    await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('focus-tools-purposeful-launch')),
-    );
+    await tester.tap(find.byKey(const ValueKey('focus-tools-long-video')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Start with purpose'), findsOneWidget);
-    for (final category in ['Creator', 'Hashtag', 'Long video']) {
-      expect(find.text(category), findsOneWidget);
-    }
+    expect(find.byKey(const ValueKey('youtube-search-field')), findsOneWidget);
+    expect(find.text('No destinations saved yet.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('focus-tool-sheet-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Focus tools'), findsOneWidget);
   });
 
   testWidgets(

@@ -72,32 +72,25 @@ void main() {
     expect(find.text('Accessibility access'), findsOneWidget);
   });
 
-  testWidgets(
-    'Purposeful Launch returns to the Today destination after handoff',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      await _pumpToday(tester, FakeTodayTrackingPlatform());
+  testWidgets('Long video returns to the Today destination after handoff', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpToday(tester, FakeTodayTrackingPlatform());
 
-      await tester.tap(find.byKey(const ValueKey('top-nav-settings')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('settings-focus-tools')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('focus-tools-purposeful-launch')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('purposeful-launch-long-video')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('youtube-open-app')));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('top-nav-settings')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-focus-tools-open')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('focus-tools-long-video')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('youtube-open-app')));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Settings'), findsNothing);
-      expect(find.byKey(const ValueKey('top-nav-back')), findsNothing);
-    },
-  );
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.byKey(const ValueKey('top-nav-back')), findsNothing);
+  });
 
   testWidgets('first-run welcome closes once and stays dismissed', (
     tester,

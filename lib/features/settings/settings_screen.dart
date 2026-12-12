@@ -528,16 +528,23 @@ class _SettingsScreenState extends State<SettingsScreen>
             ListTile(
               key: const ValueKey('settings-focus-tools'),
               contentPadding: EdgeInsets.zero,
-              onTap: _openFocusTools,
               leading: const _SettingsGlyph(icon: AppIcons.creatorGroup),
               title: Text('Focus tools', style: AppTypography.cardTitle),
               subtitle: Text(
-                'Creator and Hashtag shelves',
+                  'Creator, Hashtag, Long video, and Sleep routine',
                 style: AppTypography.supporting.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              trailing: const AppIcon(icon: AppIcons.next),
+              trailing: IconButton(
+                key: const ValueKey('settings-focus-tools-open'),
+                tooltip: 'Open Focus tools',
+                onPressed: _openFocusTools,
+                icon: const AppIcon(
+                  icon: AppIcons.next,
+                  semanticLabel: 'Open Focus tools',
+                ),
+              ),
             ),
           ],
         ),

@@ -1,14 +1,22 @@
 # Purposeful Launch Implementation Plan
 
+> **Status (2026-11-26): Superseded.** The separate Creator/Hashtag flow was removed from the UI after the user decided the direct shelves already cover its function. The remaining direct Focus tools entries are Creator shelf, Hashtag shelf, and Long video. This file is retained as the historical implementation plan; no Purposeful Launch screen is active.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add an optional Purposeful Launch flow under Settings → Focus tools for opening saved Instagram creators, saved hashtags, saved YouTube destinations, or a one-time YouTube search.
+**Original goal:** Keep Purposeful Launch under Settings → Focus tools for opening saved Instagram creators or hashtags, and expose the shared YouTube destination/search screen as its own direct Long video entry.
 
-**Architecture:** Flutter owns the category picker, destination list/editor, local preferences repository, and browser fallback UI. The existing Creator and Hashtag shelves remain the source of Instagram data; a new YouTube destination model/repository stores only user-saved video, playlist, and channel links. Kotlin revalidates YouTube URLs and issues package-targeted `ACTION_VIEW` intents for YouTube destinations and search queries.
+**Architecture:** Flutter owns the Creator/Hashtag category picker, the direct Long video route, destination list/editor, local preferences repository, and browser fallback UI. The existing Creator and Hashtag shelves remain the source of Instagram data; the YouTube destination model/repository stores only user-saved video, playlist, and channel links. Kotlin revalidates YouTube URLs and issues package-targeted `ACTION_VIEW` intents for YouTube destinations and search queries.
 
 **Tech Stack:** Flutter/Dart, SharedPreferences, typed Flutter–Kotlin MethodChannel, Android intents, `url_launcher`.
 
 **Spec:** [Purposeful Launch design](../specs/2026-11-25-purposeful-launch-design.md)
+
+## Historical route adjustment (2026-11-26)
+
+- At this point in the earlier implementation, Purposeful Launch contained Creator and Hashtag choices, and Focus tools had a direct Long video entry to the existing YouTube destination screen.
+- The later user decision removed Purposeful Launch entirely; see the superseded status at the top of this historical plan.
+- The Long video route and its local data, validation, handoff, and fallback behavior remain active. This route change does not add Shorts filtering.
 
 ## Global Constraints
 
@@ -176,12 +184,14 @@ Commit: `feat: add YouTube destination picker`
 - Modify: `test/features/settings/hashtag_shelf_screen_test.dart`
 
 **Interfaces:**
-- `PurposefulLaunchScreen` receives `Future<bool> Function(String handle) openInstagramProfile`, `Future<bool> Function(String tag) openInstagramHashtag`, `Future<bool> Function() openInstagramApp`, `Future<bool> Function(String url) openYoutubeDestination`, `Future<bool> Function(String query) openYoutubeSearch`, `Future<bool> Function() openYoutubeApp`, and `VoidCallback onSuccessfulLaunch`; category actions push the existing shelf screens or `YoutubeDestinationScreen`.
+- `PurposefulLaunchScreen` receives only the Instagram profile/hashtag/app openers, browser opener, and successful-handoff callback; category actions push the existing Creator and Hashtag screens.
+- `FocusToolsScreen` receives the YouTube destination/search/app openers and pushes `YoutubeDestinationScreen` from its direct Long video row.
 - `CreatorShelfScreen` receives optional `Future<bool> Function() openInstagramApp`, `bool showOpenAppNormally = false`, and `VoidCallback? onSuccessfulLaunch`; `HashtagShelfScreen` receives `bool showOpenAppNormally = false` and `VoidCallback? onSuccessfulLaunch`. Defaults preserve current direct-shelf behavior.
 - `SettingsScreen._openFocusTools` passes YouTube bridge methods and normal-app launcher to `FocusToolsScreen`.
 
 - [ ] **Step 1: Add integration widget tests**
-  - `testWidgets('opens Purposeful Launch from Focus tools and shows three categories')` asserts the Settings route and category picker.
+  - `testWidgets('opens Purposeful Launch from Focus tools and shows Instagram categories')` asserts that Purposeful Launch offers Creator and Hashtag only.
+  - `testWidgets('opens Long video directly from Focus tools')` asserts the direct route and Back navigation to Focus tools.
   - `testWidgets('reuses existing Creator and Hashtag shelf data')` seeds the existing preference keys and asserts there is no duplicate launcher storage.
   - `testWidgets('offers Add and Open normally for an empty Instagram shelf')` asserts both actions appear when reached through Purposeful Launch.
   - `testWidgets('returns to Today after a successful handoff')` asserts stack pop for a true launcher result.
@@ -191,10 +201,10 @@ Commit: `feat: add YouTube destination picker`
 Run: `flutter test test/features/settings/purposeful_launch_screen_test.dart test/features/settings/settings_screen_test.dart test/features/settings/creator_shelf_screen_test.dart test/features/settings/hashtag_shelf_screen_test.dart`
 
 Expected: FAIL for the new feature route and actions until implemented.
-- [ ] **Step 3: Add the Purposeful Launch entry under Focus tools**
+- [ ] **Step 3: Add the Purposeful Launch and direct Long video entries under Focus tools**
   - Use existing tokens and list-card navigation; add no Today shortcut or onboarding screen. Use `AppIcons.externalLink` as the neutral Long video action glyph and the app name in text.
-- [ ] **Step 4: Implement three category routes and reuse Instagram shelves**
-  - Push existing Creator/Hashtag shelf pages and the new YouTube destination page. Add optional normal-app actions only when opened from Purposeful Launch.
+- [ ] **Step 4: Implement two Instagram choices and the direct YouTube route**
+  - Purposeful Launch pushes the existing Creator/Hashtag picker pages. The separate Long video row pushes the YouTube destination page.
 - [ ] **Step 5: Return to Today only after successful handoff**
   - Pop the Rooko route stack to its Today root after a true target-app or browser handoff; keep the current route visible after false/failed handoff so fallback actions remain reachable.
 - [ ] **Step 6: Run focused integration tests and confirm they pass**
@@ -219,7 +229,7 @@ Commit: `feat: add Purposeful Launch to Focus tools`
 - FR-075 specifies the Focus Tools category flow, saved destination validation/storage, package-targeted YouTube intents, transient search, return-to-Today behavior, and privacy/fallback acceptance evidence.
 
 - [ ] **Step 1: Update PRD status, flow, limits, and build order**
-  - Mark Purposeful Launch active alongside Creator/Hashtag shelves; keep the five other concepts exploratory. Keep Today shortcut, Shorts guard, sleep, and whole-app limit outside this scope.
+  - Mark Purposeful Launch and direct Long video active alongside Creator/Hashtag shelves; keep the remaining focus concepts exploratory. Keep Today shortcut outside this scope.
 - [ ] **Step 2: Add SRS FR-075 and update the §3.8 activation cross-reference**
   - Cover URL rules, one-time queries, insertion-order local storage, empty/failure states, normal app route, no permission/network/analytics, no Shorts-free claim, and acceptance evidence.
 - [ ] **Step 3: Update the local policy source and durable project records**

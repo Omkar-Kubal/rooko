@@ -5,7 +5,8 @@ import '../../core/design_system/app_icons.dart';
 import '../../core/design_system/app_typography.dart';
 import 'creator_shelf_screen.dart';
 import 'hashtag_shelf_screen.dart';
-import 'purposeful_launch_screen.dart';
+import 'sleep_routine_screen.dart';
+import 'youtube_destination_screen.dart';
 
 class FocusToolsScreen extends StatelessWidget {
   const FocusToolsScreen({
@@ -59,46 +60,6 @@ class FocusToolsScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.card),
             ),
             child: ListTile(
-              key: const ValueKey('focus-tools-purposeful-launch'),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.x4,
-                vertical: AppSpacing.x1,
-              ),
-              leading: const AppIcon(
-                icon: AppIcons.externalLink,
-                size: AppIconSizes.large,
-              ),
-              title: Text('Purposeful launch', style: AppTypography.cardTitle),
-              subtitle: Text(
-                'Choose where to start in Instagram or YouTube',
-                style: AppTypography.supporting.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              trailing: const AppIcon(icon: AppIcons.next),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => PurposefulLaunchScreen(
-                    openInstagramProfile: openInstagramProfile,
-                    openInstagramHashtag: openInstagramHashtag,
-                    openInstagramApp: openInstagramApp,
-                    openYoutubeDestination: openYoutubeDestination,
-                    openYoutubeSearch: openYoutubeSearch,
-                    openYoutubeApp: openYoutubeApp,
-                    openExternalBrowser: openExternalBrowser,
-                    onSuccessfulLaunch: onSuccessfulLaunch,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.x3),
-          Card(
-            color: colors.surfaceContainer,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.card),
-            ),
-            child: ListTile(
               key: const ValueKey('focus-tools-creator-shelf'),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.x4,
@@ -116,12 +77,12 @@ class FocusToolsScreen extends StatelessWidget {
                 ),
               ),
               trailing: const AppIcon(icon: AppIcons.next),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CreatorShelfScreen(
-                    openInstagramProfile: openInstagramProfile,
-                    openInBrowser: openExternalBrowser,
-                  ),
+              onTap: () => _showFocusToolSheet(
+                context,
+                CreatorShelfScreen(
+                  openInstagramProfile: openInstagramProfile,
+                  openInBrowser: openExternalBrowser,
+                  inBottomSheet: true,
                 ),
               ),
             ),
@@ -150,14 +111,81 @@ class FocusToolsScreen extends StatelessWidget {
                 ),
               ),
               trailing: const AppIcon(icon: AppIcons.next),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => HashtagShelfScreen(
-                    openInstagramHashtag: openInstagramHashtag,
-                    openInstagramApp: openInstagramApp,
-                    openInBrowser: openExternalBrowser,
-                  ),
+              onTap: () => _showFocusToolSheet(
+                context,
+                HashtagShelfScreen(
+                  openInstagramHashtag: openInstagramHashtag,
+                  openInstagramApp: openInstagramApp,
+                  openInBrowser: openExternalBrowser,
+                  inBottomSheet: true,
                 ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x3),
+          Card(
+            color: colors.surfaceContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: ListTile(
+              key: const ValueKey('focus-tools-long-video'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x4,
+                vertical: AppSpacing.x1,
+              ),
+              leading: const AppIcon(
+                icon: AppIcons.externalLink,
+                size: AppIconSizes.large,
+              ),
+              title: Text('Long video', style: AppTypography.cardTitle),
+              subtitle: Text(
+                'Saved YouTube destinations and search',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              trailing: const AppIcon(icon: AppIcons.next),
+              onTap: () => _showFocusToolSheet(
+                context,
+                YoutubeDestinationScreen(
+                  openYoutubeDestination: openYoutubeDestination,
+                  openYoutubeSearch: openYoutubeSearch,
+                  openYoutubeApp: openYoutubeApp,
+                  openInBrowser: openExternalBrowser,
+                  onSuccessfulLaunch: onSuccessfulLaunch,
+                  inBottomSheet: true,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x3),
+          Card(
+            color: colors.surfaceContainer,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: ListTile(
+              key: const ValueKey('focus-tools-sleep-routine'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.x4,
+                vertical: AppSpacing.x1,
+              ),
+              leading: const AppIcon(
+                icon: AppIcons.timer,
+                size: AppIconSizes.large,
+              ),
+              title: Text('Sleep routine', style: AppTypography.cardTitle),
+              subtitle: Text(
+                'Schedule a pause for Reels and Shorts',
+                style: AppTypography.supporting.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              trailing: const AppIcon(icon: AppIcons.next),
+              onTap: () => _showFocusToolSheet(
+                context,
+                const SleepRoutineScreen(inBottomSheet: true),
               ),
             ),
           ),
@@ -165,4 +193,30 @@ class FocusToolsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showFocusToolSheet(BuildContext context, Widget content) {
+  final reduceMotion = MediaQuery.of(context).disableAnimations;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    barrierColor: AppColors.scrim,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    sheetAnimationStyle: reduceMotion
+        ? AnimationStyle.noAnimation
+        : const AnimationStyle(
+            duration: Duration(milliseconds: 320),
+            reverseDuration: Duration(milliseconds: 260),
+          ),
+    builder: (sheetContext) => SizedBox(
+      height: MediaQuery.sizeOf(sheetContext).height * 0.95,
+      child: content,
+    ),
+  );
 }

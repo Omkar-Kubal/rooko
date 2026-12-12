@@ -140,30 +140,6 @@ void main() {
     expect(successfulLaunches, 1);
   });
 
-  testWidgets(
-    'opens Instagram normally only when enabled and reports handoff',
-    (tester) async {
-      var openedNormally = 0;
-      var successfulLaunches = 0;
-      await _pumpShelf(
-        tester,
-        showOpenAppNormally: true,
-        openInstagramApp: () async {
-          openedNormally++;
-          return true;
-        },
-        onSuccessfulLaunch: () => successfulLaunches++,
-      );
-
-      expect(find.byKey(const ValueKey('creator-open-app')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('creator-open-app')));
-      await tester.pumpAndSettle();
-
-      expect(openedNormally, 1);
-      expect(successfulLaunches, 1);
-    },
-  );
-
   testWidgets('shows the link and copy option when no browser can open it', (
     tester,
   ) async {
@@ -192,9 +168,7 @@ void main() {
 Future<void> _pumpShelf(
   WidgetTester tester, {
   Future<bool> Function(String handle)? openInstagramProfile,
-  Future<bool> Function()? openInstagramApp,
   Future<bool> Function(Uri uri)? openInBrowser,
-  bool showOpenAppNormally = false,
   VoidCallback? onSuccessfulLaunch,
 }) async {
   await tester.pumpWidget(
@@ -202,9 +176,7 @@ Future<void> _pumpShelf(
       theme: AppTheme.light,
       home: CreatorShelfScreen(
         openInstagramProfile: openInstagramProfile ?? (_) async => true,
-        openInstagramApp: openInstagramApp,
         openInBrowser: openInBrowser,
-        showOpenAppNormally: showOpenAppNormally,
         onSuccessfulLaunch: onSuccessfulLaunch,
       ),
     ),

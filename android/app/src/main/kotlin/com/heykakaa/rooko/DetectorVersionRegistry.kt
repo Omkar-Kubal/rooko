@@ -84,6 +84,7 @@ internal class VerifiedDetectorRegistry internal constructor(
     val expiresAtEpochSeconds: Long,
     val entries: List<DetectorRegistryEntry>,
     val profiles: Map<String, DetectorRegistryProfile> = emptyMap(),
+    val sleepRoutineProfiles: Map<Pair<String, String>, SleepRoutineFeedProfile> = emptyMap(),
     internal val payloadDigest: String,
 ) {
     fun entryFor(packageName: String, versionName: String): DetectorRegistryEntry? =
@@ -96,6 +97,12 @@ internal class VerifiedDetectorRegistry internal constructor(
 
     fun profileFor(profileId: String, packageName: String): DetectorRegistryProfile? =
         profiles[profileId]?.takeIf { it.packageName == packageName }
+
+    fun sleepRoutineProfileFor(
+        packageName: String,
+        versionName: String,
+    ): SleepRoutineFeedProfile? = sleepRoutineProfiles[packageName to versionName]
+        ?.takeIf { it.packageName == packageName && it.versionName == versionName }
 }
 
 internal fun interface DetectorRegistryTransport {
@@ -347,16 +354,18 @@ internal object DetectorRegistryEnvelope {
     ): VerifiedDetectorRegistry? {
         val root = JSONObject(payload)
         val schemaVersion = root.longInteger("schemaVersion") ?: return null
-        if (schemaVersion !in setOf(1L, 2L)) return null
+        if (schemaVersion !in setOf(1L, 2L, 3L)) return null
         val allowedPayloadKeys = setOf(
             "schemaVersion",
             "sequence",
             "issuedAtEpochSeconds",
             "expiresAtEpochSeconds",
             "entries",
-        ) + if (schemaVersion == 2L) setOf("profiles") else emptySet()
+        ) + (if (schemaVersion >= 2L) setOf("profiles") else emptySet()) +
+            (if (schemaVersion == 3L) setOf("sleepRoutineProfiles") else emptySet())
         if (!hasOnlyKeys(root, allowedPayloadKeys)) return null
-        if (schemaVersion == 2L && !root.has("profiles")) return null
+        if (schemaVersion >= 2L && !root.has("profiles")) return null
+        if (schemaVersion == 3L && !root.has("sleepRoutineProfiles")) return null
         val sequence = root.longInteger("sequence") ?: return null
         val issuedAt = root.longInteger("issuedAtEpochSeconds") ?: return null
         val expiresAt = root.longInteger("expiresAtEpochSeconds") ?: return null
@@ -367,8 +376,14 @@ internal object DetectorRegistryEnvelope {
         val rawEntries = root.getJSONArray("entries")
         if (rawEntries.length() > MAX_ENTRIES) return null
         val knownPackages = SupportedAppsNative.all.map { it.packageName }.toSet()
-        val profiles = if (schemaVersion == 2L) {
+        val profiles = if (schemaVersion >= 2L) {
             parseProfiles(root.getJSONArray("profiles"), knownPackages) ?: return null
+        } else {
+            emptyMap()
+        }
+        val sleepRoutineProfiles = if (schemaVersion == 3L) {
+            parseSleepRoutineProfiles(root.getJSONArray("sleepRoutineProfiles"), knownPackages)
+                ?: return null
         } else {
             emptyMap()
         }
@@ -401,7 +416,7 @@ internal object DetectorRegistryEnvelope {
                     null
                 }
                 if (schemaVersion == 1L && hasValidation) return null
-                if (schemaVersion == 2L) {
+                if (schemaVersion >= 2L) {
                     if (status == DetectorRegistryEntryStatus.SUPPORTED) {
                         if (validation?.passesGate() != true) return null
                     } else if (hasValidation) {
@@ -411,14 +426,14 @@ internal object DetectorRegistryEnvelope {
                 val sourceUrl = item.getString("sourceUrl")
                     .takeIf(::isPublicHttpsUrl) ?: return null
                 if (profileId != null && !profileIdPattern.matches(profileId)) return null
-                if (schemaVersion == 2L && profileId != null &&
+                if (schemaVersion >= 2L && profileId != null &&
                     profiles[profileId]?.packageName != packageName
                 ) return null
                 when (status) {
                     DetectorRegistryEntryStatus.CATALOGUED -> if (profileId != null) return null
                     DetectorRegistryEntryStatus.SUPPORTED -> {
                         if (profileId == null) return null
-                        if (schemaVersion == 2L && profiles[profileId]?.packageName != packageName) {
+                        if (schemaVersion >= 2L && profiles[profileId]?.packageName != packageName) {
                             return null
                         }
                     }
@@ -434,6 +449,14 @@ internal object DetectorRegistryEnvelope {
                 ))
             }
         }
+        if (sleepRoutineProfiles.values.any { profile ->
+                entries.none { entry ->
+                    entry.packageName == profile.packageName &&
+                        entry.versionName == profile.versionName &&
+                        entry.status != DetectorRegistryEntryStatus.DISABLED
+                }
+            }
+        ) return null
         return VerifiedDetectorRegistry(
             sequence = sequence,
             schemaVersion = schemaVersion.toInt(),
@@ -441,6 +464,7 @@ internal object DetectorRegistryEnvelope {
             expiresAtEpochSeconds = expiresAt,
             entries = entries,
             profiles = profiles,
+            sleepRoutineProfiles = sleepRoutineProfiles,
             payloadDigest = sha256Hex(payloadBytes),
         )
     }
@@ -519,6 +543,116 @@ internal object DetectorRegistryEnvelope {
         return parsed
     }
 
+    private fun parseSleepRoutineProfiles(
+        rawProfiles: org.json.JSONArray,
+        knownPackages: Set<String>,
+    ): Map<Pair<String, String>, SleepRoutineFeedProfile>? {
+        if (rawProfiles.length() > MAX_SLEEP_ROUTINE_PROFILES) return null
+        val parsed = linkedMapOf<Pair<String, String>, SleepRoutineFeedProfile>()
+        val seenProfileIds = mutableSetOf<String>()
+        for (index in 0 until rawProfiles.length()) {
+            val item = rawProfiles.optJSONObject(index) ?: return null
+            if (!hasOnlyKeys(item, SLEEP_ROUTINE_PROFILE_KEYS)) return null
+            val profileId = item.stringValue("profileId")
+                ?.takeIf(profileIdPattern::matches) ?: return null
+            val packageName = item.optString("packageName")
+                .takeIf { it in knownPackages } ?: return null
+            val versionName = item.stringValue("versionName")
+                ?.takeIf(versionNamePattern::matches) ?: return null
+            if (!seenProfileIds.add(profileId)) return null
+            val key = packageName to versionName
+            if (key in parsed) return null
+
+            val requiredIds = item.sleepRoutineStringIdSet(
+                "requiredFeedMarkerViewIds",
+                packageName,
+                allowEmpty = false,
+            ) ?: return null
+            val excludedIds = item.sleepRoutineStringIdSet(
+                "excludedFeedMarkerViewIds",
+                packageName,
+                allowEmpty = true,
+            ) ?: return null
+            if (requiredIds.any(excludedIds::contains)) return null
+            val validation = parseSleepRoutineValidation(item.optJSONObject("validation")) ?: return null
+            parsed[key] = SleepRoutineFeedProfile(
+                profileId = profileId,
+                packageName = packageName,
+                versionName = versionName,
+                requiredFeedMarkerViewIds = requiredIds,
+                excludedFeedMarkerViewIds = excludedIds,
+                validation = validation,
+            )
+        }
+        return parsed
+    }
+
+    private fun parseSleepRoutineValidation(
+        raw: org.json.JSONObject?,
+    ): SleepRoutineFeedValidation? {
+        val item = raw ?: return null
+        if (!hasOnlyKeys(item, SLEEP_ROUTINE_VALIDATION_KEYS)) return null
+        val reportId = item.stringValue("reportId") ?: return null
+        val feedCases = item.longInteger("feedCases") ?: return null
+        val nonFeedCases = item.longInteger("nonFeedCases") ?: return null
+        val deviceFamilies = item.longInteger("deviceFamilies") ?: return null
+        val precisionPercent = item.numberValue("precisionPercent") ?: return null
+        val recallPercent = item.numberValue("recallPercent") ?: return null
+        val falsePauses = item.longInteger("falsePauses") ?: return null
+        if (feedCases < 0L || nonFeedCases < 0L || deviceFamilies < 0L || falsePauses < 0L) {
+            return null
+        }
+        return SleepRoutineFeedValidation(
+            reportId = reportId,
+            feedCases = feedCases,
+            nonFeedCases = nonFeedCases,
+            deviceFamilies = deviceFamilies,
+            precisionPercent = precisionPercent,
+            recallPercent = recallPercent,
+            falsePauses = falsePauses,
+        ).takeIf(SleepRoutineFeedValidation::passesGate)
+    }
+
+    private fun org.json.JSONObject.stringIdSet(
+        fieldName: String,
+        packageName: String,
+        allowEmpty: Boolean,
+    ): Set<String>? {
+        val array = optJSONArray(fieldName) ?: return null
+        if ((!allowEmpty && array.length() !in 1..MAX_RESOURCE_IDS_PER_PROFILE) ||
+            (allowEmpty && array.length() !in 0..MAX_RESOURCE_IDS_PER_PROFILE)
+        ) return null
+        val ids = linkedSetOf<String>()
+        for (index in 0 until array.length()) {
+            val value = array.optString(index).takeIf { it.isResourceId(packageName) } ?: return null
+            if (!ids.add(value)) return null
+        }
+        return ids
+    }
+
+    private fun org.json.JSONObject.sleepRoutineStringIdSet(
+        fieldName: String,
+        packageName: String,
+        allowEmpty: Boolean,
+    ): Set<String>? {
+        val array = optJSONArray(fieldName) ?: return null
+        if ((!allowEmpty && array.length() !in 1..MAX_RESOURCE_IDS_PER_PROFILE) ||
+            (allowEmpty && array.length() !in 0..MAX_RESOURCE_IDS_PER_PROFILE)
+        ) return null
+        val ids = linkedSetOf<String>()
+        for (index in 0 until array.length()) {
+            val value = array.opt(index) as? String ?: return null
+            if (!value.isSleepRoutineResourceId(packageName) || !ids.add(value)) return null
+        }
+        return ids
+    }
+
+    private fun String.isSleepRoutineResourceId(packageName: String): Boolean =
+        Regex("^${Regex.escape(packageName)}:id/[a-z_][a-z0-9_]{0,79}$").matches(this)
+
+    private fun org.json.JSONObject.stringValue(fieldName: String): String? =
+        opt(fieldName) as? String
+
     private fun org.json.JSONObject.stringIdSet(
         fieldName: String,
         packageName: String,
@@ -569,6 +703,7 @@ internal object DetectorRegistryEnvelope {
     private const val MAX_SOURCE_URL_LENGTH = 512
     private const val ACCESSIBILITY_STRUCTURE_STRATEGY = "accessibility_structure_v1"
     private const val MAX_PROFILES = 500
+    private const val MAX_SLEEP_ROUTINE_PROFILES = 500
     private const val MAX_RESOURCE_IDS_PER_PROFILE = 8
     private val PROFILE_KEYS = setOf(
         "profileId",
@@ -587,5 +722,22 @@ internal object DetectorRegistryEnvelope {
         "precisionPercent",
         "recallPercent",
         "stationaryRepeats",
+    )
+    private val SLEEP_ROUTINE_PROFILE_KEYS = setOf(
+        "profileId",
+        "packageName",
+        "versionName",
+        "requiredFeedMarkerViewIds",
+        "excludedFeedMarkerViewIds",
+        "validation",
+    )
+    private val SLEEP_ROUTINE_VALIDATION_KEYS = setOf(
+        "reportId",
+        "feedCases",
+        "nonFeedCases",
+        "deviceFamilies",
+        "precisionPercent",
+        "recallPercent",
+        "falsePauses",
     )
 }

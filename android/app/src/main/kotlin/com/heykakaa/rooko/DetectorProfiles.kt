@@ -12,12 +12,12 @@ internal object DetectorProfiles {
         bundledProfiles: Map<String, AppDetectorProfile> = bundledProfilesById,
     ): AppDetectorProfile? {
         val verifiedRegistry = registry?.takeIf { it.isUnexpired() } ?: return null
-        if (verifiedRegistry.schemaVersion !in 1..2) return null
+        if (verifiedRegistry.schemaVersion !in 1..3) return null
         val entry = verifiedRegistry.entryFor(packageName, versionName) ?: return null
         if (entry.status != DetectorRegistryEntryStatus.SUPPORTED) return null
-        if (verifiedRegistry.schemaVersion == 2 && entry.validation?.passesGate() != true) return null
+        if (verifiedRegistry.schemaVersion >= 2 && entry.validation?.passesGate() != true) return null
         val profileId = entry.profileId ?: return null
-        val remoteProfile = if (verifiedRegistry.schemaVersion == 2) {
+        val remoteProfile = if (verifiedRegistry.schemaVersion >= 2) {
             verifiedRegistry.profileFor(profileId, packageName)?.toAppProfile(versionName)
         } else {
             null

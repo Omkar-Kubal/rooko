@@ -3,7 +3,8 @@
   "title": "Rooko signed detector registry payload",
   "oneOf": [
     { "$ref": "#/$defs/v1" },
-    { "$ref": "#/$defs/v2" }
+    { "$ref": "#/$defs/v2" },
+    { "$ref": "#/$defs/v3" }
   ],
   "$defs": {
     "entry": {
@@ -43,6 +44,10 @@
     "resourceId": {
       "type": "string",
       "pattern": "^(com\\.google\\.android\\.youtube|com\\.instagram\\.android):id/[a-z_][a-z0-9_]*$"
+    },
+    "sleepRoutineResourceId": {
+      "type": "string",
+      "pattern": "^(com\\.google\\.android\\.youtube|com\\.instagram\\.android):id/[a-z_][a-z0-9_]{0,79}$"
     },
     "validation": {
       "type": "object",
@@ -116,6 +121,59 @@
         }
       ]
     },
+    "sleepRoutineValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reportId",
+        "feedCases",
+        "nonFeedCases",
+        "deviceFamilies",
+        "precisionPercent",
+        "recallPercent",
+        "falsePauses"
+      ],
+      "properties": {
+        "reportId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$" },
+        "feedCases": { "type": "integer", "minimum": 200 },
+        "nonFeedCases": { "type": "integer", "minimum": 100 },
+        "deviceFamilies": { "type": "integer", "minimum": 3 },
+        "precisionPercent": { "type": "number", "minimum": 98, "maximum": 100 },
+        "recallPercent": { "type": "number", "minimum": 90, "maximum": 100 },
+        "falsePauses": { "const": 0 }
+      }
+    },
+    "sleepRoutineProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileId",
+        "packageName",
+        "versionName",
+        "requiredFeedMarkerViewIds",
+        "excludedFeedMarkerViewIds",
+        "validation"
+      ],
+      "properties": {
+        "profileId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "packageName": { "$ref": "#/$defs/packageName" },
+        "versionName": { "type": "string", "pattern": "^[A-Za-z0-9.+_-]{1,64}$" },
+        "requiredFeedMarkerViewIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sleepRoutineResourceId" }
+        },
+        "excludedFeedMarkerViewIds": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/sleepRoutineResourceId" }
+        },
+        "validation": { "$ref": "#/$defs/sleepRoutineValidation" }
+      }
+    },
     "base": {
       "type": "object",
       "required": [
@@ -167,6 +225,47 @@
               "type": "array",
               "maxItems": 500,
               "items": { "$ref": "#/$defs/profile" }
+            }
+          }
+        },
+        {
+          "properties": {
+            "entries": {
+              "items": {
+                "allOf": [
+                  {
+                    "if": { "properties": { "status": { "const": "supported" } } },
+                    "then": { "required": ["validation"] }
+                  },
+                  {
+                    "if": { "properties": { "status": { "enum": ["catalogued", "disabled"] } } },
+                    "then": { "not": { "required": ["validation"] } }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "v3": {
+      "unevaluatedProperties": false,
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["profiles", "sleepRoutineProfiles"],
+          "properties": {
+            "schemaVersion": { "const": 3 },
+            "profiles": {
+              "type": "array",
+              "maxItems": 500,
+              "items": { "$ref": "#/$defs/profile" }
+            },
+            "sleepRoutineProfiles": {
+              "type": "array",
+              "maxItems": 500,
+              "items": { "$ref": "#/$defs/sleepRoutineProfile" }
             }
           }
         },

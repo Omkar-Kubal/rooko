@@ -20,7 +20,9 @@
     <application
         android:label="Rooko"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:fullBackupContent="@xml/full_backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="true" />

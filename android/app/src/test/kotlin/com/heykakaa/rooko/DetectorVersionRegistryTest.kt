@@ -74,6 +74,171 @@ class DetectorVersionRegistryTest {
     }
 
     @Test
+    fun resolvesSleepRoutineProfileIndependentlyOfCountProfileByExactVersion() {
+        val registry = verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, "457.0.0.55.73")),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(sleepRoutineProfile()),
+        ))
+
+        assertNotNull(registry)
+        assertEquals(3, registry?.schemaVersion)
+        assertEquals(
+            "instagram.reels.feed.457",
+            SleepRoutineFeedProfiles.forVersion(INSTAGRAM, "457.0.0.55.73", registry)?.profileId,
+        )
+        assertNull(SleepRoutineFeedProfiles.forVersion(INSTAGRAM, "457.0.0.55.74", registry))
+        assertNull(DetectorProfiles.forVersion(INSTAGRAM, "457.0.0.55.73", registry))
+    }
+
+    @Test
+    fun sleepOnlyMonitoringSubscribesFromSleepProfileWithoutCountSupport() {
+        val version = "457.0.0.55.73"
+        val registry = verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, version)),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(sleepRoutineProfile()),
+        ))!!
+        val sleepPackages = SleepRoutineFeedProfiles.packageNamesForSelection(
+            selectedAppIds = setOf("instagram"),
+            installedVersion = { packageName -> if (packageName == INSTAGRAM) version else null },
+            registry = registry,
+        )
+
+        assertNull(DetectorProfiles.forVersion(INSTAGRAM, version, registry))
+        assertEquals(listOf(INSTAGRAM), sleepPackages.toList())
+        assertNull(AccessibilityEventPackagePolicy.resolve(
+            countMonitoringActive = false,
+            sleepPackageNames = sleepPackages,
+            ownPackageName = "com.heykakaa.rooko",
+        ))
+    }
+
+    @Test
+    fun sleepResourceNamesMatchTheScannerEightyCharacterLimit() {
+        val atLimit = "a" + "b".repeat(79)
+        val overLimit = "a" + "b".repeat(80)
+        for (field in listOf("requiredFeedMarkerViewIds", "excludedFeedMarkerViewIds")) {
+            val accepted = verify(signedRegistry(
+                entries = JSONArray().put(entry(INSTAGRAM, "457.0.0.55.73")),
+                schemaVersion = 3,
+                sleepRoutineProfiles = JSONArray().put(sleepRoutineProfile().put(
+                    field,
+                    JSONArray().put("$INSTAGRAM:id/$atLimit"),
+                )),
+            ))
+            assertNotNull("$field at 80 characters", accepted)
+
+            val rejected = verify(signedRegistry(
+                entries = JSONArray().put(entry(INSTAGRAM, "457.0.0.55.73")),
+                schemaVersion = 3,
+                sleepRoutineProfiles = JSONArray().put(sleepRoutineProfile().put(
+                    field,
+                    JSONArray().put("$INSTAGRAM:id/$overLimit"),
+                )),
+            ))
+            assertNull("$field at 81 characters", rejected)
+        }
+    }
+
+    @Test
+    fun rejectsNonStringSleepProfileAndValidationIdentifiers() {
+        val version = "457.0.0.55.73"
+        val malformed = listOf(
+            sleepRoutineProfile().put("profileId", 7),
+            sleepRoutineProfile().put("validation", sleepRoutineValidation().put("reportId", true)),
+        )
+        malformed.forEach { profile ->
+            assertNull(verify(signedRegistry(
+                entries = JSONArray().put(entry(INSTAGRAM, version)),
+                schemaVersion = 3,
+                sleepRoutineProfiles = JSONArray().put(profile),
+            )))
+        }
+
+        val numericVersionProfile = sleepRoutineProfile().put("versionName", 457)
+        assertNull(verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, "457")),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(numericVersionProfile),
+        )))
+    }
+
+    @Test
+    fun schemaV3KeepsCountProfileResolutionSeparateAndCompatible() {
+        val registry = verify(signedRegistry(
+            entries = JSONArray()
+                .put(entry(YOUTUBE, "21.45.82")
+                    .put("status", "supported")
+                    .put("profileId", "youtube.shorts.structure.v1")
+                    .put("validation", validation()))
+                .put(entry(INSTAGRAM, "457.0.0.55.73")),
+            schemaVersion = 3,
+            profiles = JSONArray().put(remoteProfile()),
+            sleepRoutineProfiles = JSONArray().put(sleepRoutineProfile()),
+        ))
+
+        assertNotNull(registry)
+        assertEquals(
+            "youtube.shorts.structure.v1",
+            DetectorProfiles.forVersion(YOUTUBE, "21.45.82", registry)?.profileId,
+        )
+        assertNull(SleepRoutineFeedProfiles.forVersion(YOUTUBE, "21.45.82", registry))
+    }
+
+    @Test
+    fun estimateOnlyMarkersDoNotEnableSleepRoutineForCataloguedVersions() {
+        val version = "457.0.0.55.73"
+        val registry = verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, version)),
+        ))
+
+        assertNotNull(DebugTextProfiles.forVersion(INSTAGRAM, version))
+        assertNull(DetectorProfiles.forVersion(INSTAGRAM, version, registry))
+        assertNull(SleepRoutineFeedProfiles.forVersion(INSTAGRAM, version, registry))
+    }
+
+    @Test
+    fun rejectsSleepRoutineProfileWhenVersionIsAbsentDisabledOrValidationFails() {
+        val profile = sleepRoutineProfile()
+        assertNull(verify(signedRegistry(
+            entries = JSONArray(),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(profile),
+        )))
+
+        val disabledEntry = entry(INSTAGRAM, "457.0.0.55.73").put("status", "disabled")
+        assertNull(verify(signedRegistry(
+            entries = JSONArray().put(disabledEntry),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(profile),
+        )))
+
+        val failingEvidence = sleepRoutineProfile().put(
+            "validation",
+            sleepRoutineValidation().put("falsePauses", 1),
+        )
+        assertNull(verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, "457.0.0.55.73")),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(failingEvidence),
+        )))
+    }
+
+    @Test
+    fun rejectsSleepRoutineProfileWithCrossPackageResourceIds() {
+        val profile = sleepRoutineProfile().put(
+            "requiredFeedMarkerViewIds",
+            JSONArray().put("com.google.android.youtube:id/reel_player_page_container"),
+        )
+        assertNull(verify(signedRegistry(
+            entries = JSONArray().put(entry(INSTAGRAM, "457.0.0.55.73")),
+            schemaVersion = 3,
+            sleepRoutineProfiles = JSONArray().put(profile),
+        )))
+    }
+
+    @Test
     fun rejectsTamperedExpiredAndTooFarInFutureEnvelopes() {
         val fixture = signedRegistry(JSONArray())
         val tamperedPayload = JSONObject(fixture.envelope)
@@ -187,6 +352,7 @@ class DetectorVersionRegistryTest {
         expiresAt: Long = nowSeconds + 60 * 60,
         schemaVersion: Int = 1,
         profiles: JSONArray = JSONArray(),
+        sleepRoutineProfiles: JSONArray = JSONArray(),
     ): SignedFixture {
         val payload = JSONObject()
             .put("schemaVersion", schemaVersion)
@@ -194,7 +360,8 @@ class DetectorVersionRegistryTest {
             .put("issuedAtEpochSeconds", issuedAt)
             .put("expiresAtEpochSeconds", expiresAt)
             .put("entries", entries)
-        if (schemaVersion == 2) payload.put("profiles", profiles)
+        if (schemaVersion >= 2) payload.put("profiles", profiles)
+        if (schemaVersion == 3) payload.put("sleepRoutineProfiles", sleepRoutineProfiles)
         val payloadBytes = payload.toString()
             .toByteArray(StandardCharsets.UTF_8)
         val keyPair = keyPair()
@@ -234,6 +401,25 @@ class DetectorVersionRegistryTest {
         .put("identityStrategy", "structural_node_pair")
         .put("identityNodeViewId", "$YOUTUBE:id/shorts_item")
 
+    private fun sleepRoutineProfile(): JSONObject = JSONObject()
+        .put("profileId", "instagram.reels.feed.457")
+        .put("packageName", INSTAGRAM)
+        .put("versionName", "457.0.0.55.73")
+        .put("requiredFeedMarkerViewIds", JSONArray()
+            .put("$INSTAGRAM:id/root_clips_layout")
+            .put("$INSTAGRAM:id/clips_viewer_view_pager"))
+        .put("excludedFeedMarkerViewIds", JSONArray().put("$INSTAGRAM:id/comments_sheet"))
+        .put("validation", sleepRoutineValidation())
+
+    private fun sleepRoutineValidation() = JSONObject()
+        .put("reportId", "instagram-457-sleep-feed-validation")
+        .put("feedCases", 200)
+        .put("nonFeedCases", 100)
+        .put("deviceFamilies", 3)
+        .put("precisionPercent", 98.0)
+        .put("recallPercent", 90.0)
+        .put("falsePauses", 0)
+
     private fun validation(reportId: String = "youtube-21-45-82-validation"): JSONObject = JSONObject()
         .put("reportId", reportId)
         .put("transitionCases", 200)
@@ -252,5 +438,6 @@ class DetectorVersionRegistryTest {
 
     private companion object {
         const val YOUTUBE = "com.google.android.youtube"
+        const val INSTAGRAM = "com.instagram.android"
     }
 }
