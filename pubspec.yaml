@@ -70,8 +70,8 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/brand/paper/
     - assets/rook/brand-studies/rook-app-icon-provisional.png
-    - assets/rook/rook-app-logo-transparent.png
     - assets/rook/rook-app-mark.svg
     - assets/rook/rook.riv
     - assets/rook/rook-vomiting.riv

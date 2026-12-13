@@ -10,7 +10,7 @@ import '../../core/models/supported_app.dart';
 import '../../core/platform/tracking_platform.dart';
 import '../today/rook_state.dart';
 
-const _rookLogoAsset = 'assets/rook/rook-app-logo-transparent.png';
+const _rookLogoAsset = 'assets/brand/paper/rooko-paper-icon-1024.png';
 const _rookReadyAsset = 'assets/rook/rook-ready.svg';
 
 class CounterPreviewScreen extends StatefulWidget {
@@ -186,12 +186,15 @@ class _CounterPreviewBrand extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Image.asset(
-        _rookLogoAsset,
-        width: 40,
-        height: 40,
-        fit: BoxFit.contain,
-        semanticLabel: 'Rooko logo',
+      ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Image.asset(
+          _rookLogoAsset,
+          width: 40,
+          height: 40,
+          fit: BoxFit.contain,
+          semanticLabel: 'Rooko logo',
+        ),
       ),
     ],
   );

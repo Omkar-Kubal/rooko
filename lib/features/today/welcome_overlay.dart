@@ -130,7 +130,7 @@ class _WelcomeBottomSheetState extends State<WelcomeBottomSheet>
                           label: 'Rooko logo',
                           image: true,
                           child: Image.asset(
-                            'assets/rook/rook-app-logo-transparent.png',
+                            'assets/brand/paper/rooko-paper-eyes-1024.png',
                             width: 104,
                             height: 104,
                             fit: BoxFit.contain,

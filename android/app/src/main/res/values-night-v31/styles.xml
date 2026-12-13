@@ -3,6 +3,9 @@
     <style name="LaunchTheme" parent="@style/Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/rook_splash_icon_foreground</item>
+        <!-- White circle behind the Paper eyes so their black rings and pupils read on the black splash. -->
+        <item name="windowSplashScreenIconBackgroundColor">@color/splash_icon_background</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_icon_background</item>
         <item name="postSplashScreenTheme">@style/NormalTheme</item>
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/rook_splash_icon_foreground</item>

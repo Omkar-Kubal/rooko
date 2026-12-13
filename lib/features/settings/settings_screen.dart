@@ -769,7 +769,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadii.card),
                     child: Image.asset(
-                      'assets/rook/rook-app-logo-transparent.png',
+                      'assets/brand/paper/rooko-paper-icon-1024.png',
                       width: 64,
                       height: 64,
                       fit: BoxFit.contain,
