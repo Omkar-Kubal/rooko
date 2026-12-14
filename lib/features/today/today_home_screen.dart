@@ -577,7 +577,8 @@ class _TodayContent extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  RookMascot(state: rookState),
+                  // Smaller eyes on Today only (user direction 2026-12-13).
+                  RookMascot(state: rookState, width: 140, height: 72),
                   const SizedBox(height: AppSpacing.x2),
                   Text(
                     trackingSnapshot == null ? '—' : '$countedCount',

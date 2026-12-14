@@ -535,7 +535,7 @@ class OnboardingStoryScreenState extends State<OnboardingStoryScreen>
                     border: Border.all(color: AppColors.dividerDark),
                   ),
                   child: Image.asset(
-                    'assets/rook/rook-ready-transparent.png',
+                    'assets/brand/paper/eye-states/rook-eyes-bright-512.png',
                     fit: BoxFit.contain,
                     excludeFromSemantics: true,
                   ),

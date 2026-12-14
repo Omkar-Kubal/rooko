@@ -20,7 +20,7 @@ import android.widget.TextView
 import com.caverock.androidsvg.SVG
 import kotlin.math.roundToInt
 
-/** A downsampled transparent count pose and the shared local daily total. */
+/** A transparent Paper eye state and the shared local daily total. */
 internal class FloatingCounterOverlay(
     private val context: Context,
     private val onDismiss: () -> Unit,
@@ -81,7 +81,7 @@ internal class FloatingCounterOverlay(
 
     private fun createBubble(): Boolean {
         val count = TextView(context).apply {
-            textSize = 12f
+            textSize = COUNT_TEXT_SP
             setTextColor(Palette.textOnDark)
             typeface = loadFont("GoogleSans-SemiBold.ttf")
             maxLines = 1
@@ -99,7 +99,7 @@ internal class FloatingCounterOverlay(
         }
         val close = TextView(context).apply {
             text = "×"
-            textSize = 20f
+            textSize = CLOSE_TEXT_SP
             setTextColor(Palette.closeGlyph)
             setShadowLayer(2f, 0f, 1f, Palette.closeShadow)
             gravity = Gravity.CENTER
@@ -120,10 +120,10 @@ internal class FloatingCounterOverlay(
         val view = FrameLayout(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             contentDescription = "Floating counter"
-            addView(rook, FrameLayout.LayoutParams(ROOK_SIZE_DP.dp(), ROOK_SIZE_DP.dp()).apply {
+            addView(rook, FrameLayout.LayoutParams(ART_WIDTH_DP.dp(), ART_HEIGHT_DP.dp()).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             })
-            addView(count, FrameLayout.LayoutParams(34.dp(), 34.dp()).apply {
+            addView(count, FrameLayout.LayoutParams(COUNT_BADGE_SIZE_DP.dp(), COUNT_BADGE_SIZE_DP.dp()).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 topMargin = COUNT_BADGE_TOP_MARGIN_DP.dp()
             })
@@ -151,7 +151,7 @@ internal class FloatingCounterOverlay(
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = params.x + CLOSE_WINDOW_OFFSET_X_DP.dp()
-            y = params.y
+            y = params.y + CLOSE_WINDOW_OFFSET_Y_DP.dp()
         }
         attachDrag(view, listOf(rook, count, view), params, close, closeParams)
         return try {
@@ -173,63 +173,72 @@ internal class FloatingCounterOverlay(
     }
 
     private fun showPose(pose: RookCountPose) {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        val boundsRead = runCatching {
-            context.assets.open(rookPngAsset(pose)).use {
-                BitmapFactory.decodeStream(it, null, options)
-            }
-        }.isSuccess
-        val decoded = if (boundsRead) {
-            options.inJustDecodeBounds = false
-            options.inPreferredConfig = Bitmap.Config.ARGB_8888
-            options.inSampleSize = calculateInSampleSize(options, TARGET_IMAGE_SIZE)
-            runCatching {
-                context.assets.open(rookPngAsset(pose)).use {
-                    BitmapFactory.decodeStream(it, null, options)
-                }
-            }.getOrNull()
-        } else {
-            null
-        }
-        val nextBitmap = decoded?.let { bitmap ->
-            if (bitmap.width == TARGET_IMAGE_SIZE && bitmap.height == TARGET_IMAGE_SIZE) {
-                bitmap
-            } else {
-                Bitmap.createScaledBitmap(bitmap, TARGET_IMAGE_SIZE, TARGET_IMAGE_SIZE, true)
-                    .also { if (it !== bitmap) bitmap.recycle() }
-            }
-        } ?: renderSvg(pose)
-
+        val nextBitmap = renderSvg(pose) ?: decodePng(pose)
         rookImage?.setImageBitmap(nextBitmap)
         rookBitmap?.recycle()
         rookBitmap = nextBitmap
         lastPose = pose
     }
 
+    private fun decodePng(pose: RookCountPose): Bitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val boundsRead = runCatching {
+            context.assets.open(pose.pngPath).use {
+                BitmapFactory.decodeStream(it, null, options)
+            }
+        }.isSuccess
+        val decoded = if (boundsRead) {
+            options.inJustDecodeBounds = false
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888
+            options.inSampleSize = calculateInSampleSize(
+                options,
+                TARGET_IMAGE_WIDTH,
+                TARGET_IMAGE_HEIGHT,
+            )
+            runCatching {
+                context.assets.open(pose.pngPath).use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
+            }.getOrNull()
+        } else {
+            null
+        }
+        return decoded?.let { bitmap ->
+            if (bitmap.width == TARGET_IMAGE_WIDTH && bitmap.height == TARGET_IMAGE_HEIGHT) {
+                bitmap
+            } else {
+                Bitmap.createScaledBitmap(bitmap, TARGET_IMAGE_WIDTH, TARGET_IMAGE_HEIGHT, true)
+                    .also { if (it !== bitmap) bitmap.recycle() }
+            }
+        }
+    }
+
     private fun renderSvg(pose: RookCountPose): Bitmap? = runCatching {
-        val picture = SVG.getFromAsset(context.assets, rookSvgAsset(pose))
-            .renderToPicture(TARGET_IMAGE_SIZE, TARGET_IMAGE_SIZE)
+        val svg = SVG.getFromAsset(context.assets, pose.svgPath).apply {
+            // Exports declare a 384 x 196 root size. AndroidSVG otherwise
+            // paints at that size into the smaller picture and clips an eye.
+            setDocumentWidth(TARGET_IMAGE_WIDTH.toFloat())
+            setDocumentHeight(TARGET_IMAGE_HEIGHT.toFloat())
+        }
+        val picture = svg.renderToPicture(TARGET_IMAGE_WIDTH, TARGET_IMAGE_HEIGHT)
         Bitmap.createBitmap(
-            TARGET_IMAGE_SIZE,
-            TARGET_IMAGE_SIZE,
+            TARGET_IMAGE_WIDTH,
+            TARGET_IMAGE_HEIGHT,
             Bitmap.Config.ARGB_8888,
         ).also { bitmap -> Canvas(bitmap).drawPicture(picture) }
     }.getOrNull()
 
-    private fun rookPngAsset(pose: RookCountPose) =
-        "flutter_assets/assets/rook/${pose.pngAsset}"
-
-    private fun rookSvgAsset(pose: RookCountPose) =
-        "flutter_assets/assets/rook/${pose.svgAsset}"
-
     private fun calculateInSampleSize(
         options: BitmapFactory.Options,
-        targetSize: Int,
+        targetWidth: Int,
+        targetHeight: Int,
     ): Int {
         var sampleSize = 1
         var halfWidth = options.outWidth / 2
         var halfHeight = options.outHeight / 2
-        while (halfWidth / sampleSize >= targetSize && halfHeight / sampleSize >= targetSize) {
+        while (halfWidth / sampleSize >= targetWidth &&
+            halfHeight / sampleSize >= targetHeight
+        ) {
             sampleSize *= 2
         }
         return sampleSize
@@ -267,7 +276,7 @@ internal class FloatingCounterOverlay(
                     try {
                         windowManager.updateViewLayout(view, params)
                         closeParams.x = params.x + CLOSE_WINDOW_OFFSET_X_DP.dp()
-                        closeParams.y = params.y
+                        closeParams.y = params.y + CLOSE_WINDOW_OFFSET_Y_DP.dp()
                         windowManager.updateViewLayout(closeView, closeParams)
                     } catch (_: IllegalArgumentException) {
                         hide()
@@ -298,17 +307,28 @@ internal class FloatingCounterOverlay(
     }
 
     private companion object {
-        const val TARGET_IMAGE_SIZE = 256
-        const val BUBBLE_WIDTH_DP = 88
-        const val BUBBLE_HEIGHT_DP = 106
-        const val ROOK_SIZE_DP = 76
-        const val COUNT_BADGE_TOP_MARGIN_DP = 68
+        // Smallest readable counter (user direction 2026-12-13): the eyes
+        // keep the export's 384 x 196 aspect, and the badge tucks under them.
+        const val TARGET_IMAGE_WIDTH = 256
+        const val TARGET_IMAGE_HEIGHT = 131
+        const val ART_WIDTH_DP = 60
+        const val ART_HEIGHT_DP = 31
+        const val BUBBLE_WIDTH_DP = ART_WIDTH_DP
+        const val COUNT_BADGE_SIZE_DP = 24
+        const val COUNT_BADGE_TOP_MARGIN_DP = ART_HEIGHT_DP - 4
+        const val BUBBLE_HEIGHT_DP = COUNT_BADGE_TOP_MARGIN_DP + COUNT_BADGE_SIZE_DP
+        const val COUNT_TEXT_SP = 10f
+        const val CLOSE_TEXT_SP = 14f
         const val CLOSE_WINDOW_SIZE_DP = 48
-        const val CLOSE_BACKGROUND_INSET_DP = 12
-        const val ROOK_ART_RIGHT_INSET_DP = 8
+        const val CLOSE_BACKGROUND_INSET_DP = 14
+        // The exported art has about 1 dp of transparent right padding at
+        // this size. Align the visible 20 dp circle with that painted edge,
+        // leaving the required 48 dp target in its own window.
+        const val ART_TRANSPARENT_EDGE_DP = 1
         const val CLOSE_WINDOW_OFFSET_X_DP =
-            (BUBBLE_WIDTH_DP - ROOK_SIZE_DP) / 2 + ROOK_SIZE_DP -
-                CLOSE_BACKGROUND_INSET_DP - ROOK_ART_RIGHT_INSET_DP
+            ART_WIDTH_DP - CLOSE_BACKGROUND_INSET_DP - ART_TRANSPARENT_EDGE_DP
+        // Centre the visible X circle on the eyes; Android clamps a negative y to the screen edge.
+        const val CLOSE_WINDOW_OFFSET_Y_DP = ART_HEIGHT_DP / 2 - CLOSE_WINDOW_SIZE_DP / 2
         const val TOTAL_OVERLAY_WIDTH_DP = CLOSE_WINDOW_OFFSET_X_DP + CLOSE_WINDOW_SIZE_DP
     }
 }

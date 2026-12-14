@@ -40,17 +40,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('all eight Rook states have bundled Rive assets', (tester) async {
-    const sharedStates = {
-      RookState.ready,
-      RookState.strained,
-      RookState.injured,
-      RookState.queasy,
-    };
+  testWidgets('the eyes Rive file and every static frame are bundled', (
+    tester,
+  ) async {
+    final riveAsset = await rootBundle.load(RookState.riveAsset);
+    expect(riveAsset.lengthInBytes, greaterThan(0));
     for (final state in RookState.values) {
-      final riveAsset = await rootBundle.load(state.riveAsset);
-      expect(riveAsset.lengthInBytes, greaterThan(0), reason: state.label);
-      expect(state.usesSharedStateMachine, sharedStates.contains(state));
+      final svg = await rootBundle.load(state.svgAsset);
+      expect(svg.lengthInBytes, greaterThan(0), reason: state.label);
+      final png = await rootBundle.load(state.pngAsset);
+      expect(png.lengthInBytes, greaterThan(0), reason: state.label);
     }
   });
 }

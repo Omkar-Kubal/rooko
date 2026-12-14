@@ -1,0 +1,5 @@
+name: rook-eyes
+main: Eyes
+
+output:
+  dir: ../../../assets/rook

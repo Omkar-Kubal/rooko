@@ -22,19 +22,40 @@ void main() {
     });
   });
 
-  test('shared Rive inputs select only their matching count pose', () {
-    for (final state in RookState.values) {
-      expect(state.isStrainedInput, state == RookState.strained);
-      expect(state.isInjuredInput, state == RookState.injured);
-      expect(state.isQueasyInput, state == RookState.queasy);
-    }
+  test('each state drives its own pose in the eyes Rive file', () {
+    expect(RookState.values.map((state) => state.poseInput).toList(), [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+    ]);
+    expect(RookState.riveAsset, 'assets/rook/rook-eyes.riv');
   });
 
-  test('shared Rive inputs select only their matching count pose', () {
-    for (final state in RookState.values) {
-      expect(state.isStrainedInput, state == RookState.strained);
-      expect(state.isInjuredInput, state == RookState.injured);
-      expect(state.isQueasyInput, state == RookState.queasy);
+  test('every state uses its Paper eye mark, not the pink Rook', () {
+    const marks = {
+      RookState.ready: 'bright',
+      RookState.strained: 'locked-in',
+      RookState.injured: 'glazed',
+      RookState.queasy: 'drifting',
+      RookState.vomiting: 'spiral',
+      RookState.recovering: 'recovering',
+      RookState.victorious: 'victorious',
+      RookState.sleeping: 'not-watching',
+    };
+    for (final MapEntry(key: state, value: mark) in marks.entries) {
+      expect(
+        state.svgAsset,
+        'assets/brand/paper/eye-states/rook-eyes-$mark.svg',
+      );
+      expect(
+        state.pngAsset,
+        'assets/brand/paper/eye-states/rook-eyes-$mark-512.png',
+      );
     }
   });
 

@@ -11,7 +11,7 @@ import '../../core/platform/tracking_platform.dart';
 import '../today/rook_state.dart';
 
 const _rookLogoAsset = 'assets/brand/paper/rooko-paper-icon-1024.png';
-const _rookReadyAsset = 'assets/rook/rook-ready.svg';
+const _rookReadyAsset = 'assets/brand/paper/eye-states/rook-eyes-bright.svg';
 
 class CounterPreviewScreen extends StatefulWidget {
   const CounterPreviewScreen({super.key, required this.onContinue});
@@ -327,20 +327,21 @@ class _PreviewCounter extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 220);
 
+    // Mirrors the native floating counter: 60 x 31 dp eyes over a 24 dp badge.
     return SizedBox(
-      width: 88,
-      height: 110,
+      width: 64,
+      height: 51,
       child: Stack(
         alignment: Alignment.topCenter,
         children: [
           Image.asset(
             state.floatingCounterAsset,
-            width: 76,
-            height: 76,
+            width: 60,
+            height: 31,
             fit: BoxFit.contain,
           ),
           Positioned(
-            top: 72,
+            top: 27,
             child: AnimatedSwitcher(
               duration: duration,
               transitionBuilder: (child, animation) => FadeTransition(
@@ -349,8 +350,8 @@ class _PreviewCounter extends StatelessWidget {
               ),
               child: Container(
                 key: ValueKey(count),
-                width: 34,
-                height: 34,
+                width: 24,
+                height: 24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.surface,
@@ -362,7 +363,7 @@ class _PreviewCounter extends StatelessWidget {
                   style: AppTypography.supporting.copyWith(
                     color: colors.onSurface,
                     fontWeight: FontWeight.w700,
-                    fontSize: AppTypeScale.small,
+                    fontSize: 10,
                   ),
                 ),
               ),

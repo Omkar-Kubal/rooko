@@ -5,6 +5,38 @@
 - **Version 1: complete (2026-12-12).** Final v1 build `1.0.1+2`, tagged `v1.0.1`. Release summary: [docs/release/README.md](docs/release/README.md). The full v1 work log, including QA evidence links, moved to [docs/history/v1-progress.md](docs/history/v1-progress.md).
 - **Version 2: in development** on branch `release/rooko-2.0.0`, version `2.0.0+3` (2026-12-12). All new work ships as version 2. Add v2 entries below, newest first.
 
+## Eyes everywhere and smaller counter (2026-12-13) — implemented and checked on a phone
+
+- User direction: replace the pink brain with the eye states everywhere in the app, animate them in Rive, add a light outline so they read on black, and shrink the floating counter to the minimum.
+- Eye exports now carry a thin white outline (viewBox 384 x 196); pause drawables were refreshed from them. `tool/rook_art/build_eye_rive.py` writes the RML project `tool/rook_art/eyes_rive/`; the Rive CLI 1.14.1 build passes `--verify` and `inspect` with no problems, and headless renders of all eight poses, a mid-blink frame and the Glazed lid droop match the SVGs.
+- `assets/rook/rook-eyes.riv` was published while signed in to the user's Rive account. **The CLI reported it as watermarked** (the account's plan adds the Rive splash screen). User decision 2026-12-13: keep the watermarked file as is; no plan upgrade for now. The pink Rook files stay in `assets/rook/` but are no longer bundled.
+- Flutter: `RookState` maps to eye SVG/PNG marks, and `RookMascot` sets the `pose` input (default box 220 x 112; Today alone passes 140 x 72, user direction 2026-12-13). Onboarding, the story page, the paywall and the counter preview use the eyes. Floating counter: 60 x 31 dp eyes, 24 dp badge, 20 dp visible X centred on the eyes inside the 48 dp target.
+- Verification: `flutter analyze` reports one info (deprecated Rive `number` input, like the earlier `boolean` inputs); `flutter test --reporter compact` passed all 271 tests.
+- `gradlew :app:testDebugUnitTest` passed, including the new counter geometry assertions. A debug APK built with `ROOKO_TEST_PRO_UNLOCK=true` was installed on the OnePlus CPH2565. Today shows the Ready eyes in Rive: frames over about 8 s show the pupils glancing, and no Rive watermark was visible on Today. The floating counter in YouTube Shorts showed the small outlined eyes, badge and X, readable over the black top bar.
+- Full phone pass (OnePlus CPH2565, same APK). Counts and verified days were staged in the local database; onboarding pages were opened through the saved draft. Everything was restored afterwards: prefs from a backup, staged rows deleted, both pauses off, count back to 0.
+  - Today, Rive: Ready, Strained, Injured, Queasy, and Vomiting at counts 12, 64, 118, 172, and 230 all match their eye marks. Frame diffs at 230 show the spirals turning. Sleeping (dashed rings) appears with tracking access off.
+  - Progress: Ready eyes on an empty day. Victorious star eyes on the Personal best card for a strictly lower verified day.
+  - Floating counter, small size: all five bands correct, and three-digit counts fit the 24 dp badge.
+  - Pause screens: Daily limit (pause eyes), Sleep routine alone (moon eyes), and both together (moon eyes win). All are outlined and readable on the dark card.
+  - Paywall: Victorious eyes. Onboarding: counter preview, Rook intro, reveal, setup intro, all four screen-time answers (Bright, Locked in, Glazed, Drifting), the story recall avatar, the privacy bridge, the permission explanation, and the feed handoff all show the eyes.
+- Open items:
+  - Recovering lasts only 600 ms after a feed exit and was not caught on the phone; it is covered by the Rive render and unit tests.
+  - At the very top of the screen, the counter's X sits about 5 dp below the eye centre.
+  - On the permission explanation, the small lock badge sits on the right eye. The particle field on the reveal and setup pages was shaped for the old brain outline.
+  - The other two paywall image sizes (56 and 112 px variants) were not opened.
+- Today eye size (2026-12-14): Today now shows the eyes at 140 x 72 dp. A trial of that size on every page was reverted at the user's request, so other pages keep their own sizes. All 271 Flutter tests passed; on the phone, Today shows the smaller eyes and an empty Progress day shows the original size.
+- Committed on `feat/paper-app-icon`; not pushed.
+
+## Paper eye states on small surfaces (2026-12-13) — implemented and checked on a phone
+
+- On `feat/paper-app-icon`, mapped the unchanged five counter bands to Bright, Locked in, Glazed, Drifting, and Spiral; the wide SVG renders first with a 512 px PNG fallback. The pause surface uses the separate Sleep routine or Daily limit eye mark, with Sleep winning when both apply. Removed its pink bubble animation and unused native pink pause/count drawables. Pink Rook remains on Today, Progress, onboarding, and welcome. See [the integration brief](docs/superpowers/plans/2026-12-13-paper-eye-states-integration.md).
+- Verification: `flutter analyze` exited 0 (three existing Rive deprecation infos); `flutter test --reporter compact` passed 271 tests; `android/.\gradlew.bat :app:testDebugUnitTest --quiet` passed with `JAVA_HOME=C:/Program Files/Android/Android Studio/jbr` and `JAVA_TOOL_OPTIONS=-Dorg.sqlite.tmpdir=C:/Users/omkar/AppData/Local/Temp`; `flutter build apk --debug` succeeded and the final APK was installed on an API 36 emulator. APK inspection found all ten counter assets and both pause drawables. `git diff --exit-code -- assets/rook/` and `git diff --check` passed.
+- API 36 emulator, YouTube Shorts: the first live SVG render clipped the eyes, so the renderer now sets the document to the target size before rasterizing. The rebuilt APK showed complete Ready eyes on dark and bright footage, with a centered badge close below, a top-center first position, and an X circle touching the art without covering an eye on the bright feed. Drag moved the eyes, badge, and X together; tapping the 48 dp dismiss target removed the overlay. The dark-feed capture did not establish X visibility against black, although the target dismissed on tap.
+- OnePlus CPH2565 (physical), debug APK built with `--dart-define=ROOKO_TEST_PRO_UNLOCK=true`, YouTube Shorts. Today's YouTube estimated count was staged in the local Room database at 12, 64, 118, 172, and 230. The floating counter showed Bright, Locked in, Glazed, Drifting, and Spiral respectively, with the correct badge number and a visible X ring over the black top bar. The Daily count limit pause (limit 100) showed the pause-bar eyes. With Sleep routine also active, the pause showed the moon eyes under "Tonight's pause", so Sleep wins as designed. Afterwards both pauses were turned off and the staged counts were deleted.
+- Contrast finding: against black (the YouTube top bar and the dark pause card), the black outer ring and black pupils merge into the background. Bright and Glazed then read as white crescents or domes. The marks have no light outline or halo; this is the same defect fixed earlier on the dark splash.
+- Side observation, not caused by this change: after Return to Rooko from the pause, the Daily count limit sheet reported "Rooko Accessibility is not running." even though `dumpsys accessibility` listed the service as bound. The service had been enabled through `adb settings put`, so this may be a test artifact.
+- Instagram was not checked. No source was committed or pushed.
+
 ## Paper icon integration (2026-12-13) — implemented, visual checks partly open
 
 - Implemented the approved Paper app logo across Android legacy/adaptive launcher icons, light/dark splash, Flutter onboarding/Today welcome/Settings About logo placements, Play icon, and web/PWA icons. Added the adaptive monochrome layer and a small monochrome resource for the later payments-pause notification and Quick Settings tile; no notification or tile behavior was added. Masters: `assets/brand/paper/`; PNG export: `tool/rook_art/export_paper_platform.py`. Plan: [docs/superpowers/plans/2026-12-13-paper-icon-integration.md](docs/superpowers/plans/2026-12-13-paper-icon-integration.md).
@@ -17,6 +49,15 @@
   - After the fix, the dark splash shows the eyes on a white tile; OnePlus masks the icon background as a squircle. The light splash is unchanged.
   - Not checked on the device: the Today first-run welcome overlay (onboarding was completed through a debug preference), themed icons (OnePlus uses its own icon theming), and the pre-Android 12 legacy launch window.
 - `playstore/feature-graphic.png` and all eight phone screenshots were left unchanged. Visual inspection found pink Rook mascot art in them, but no old app-logo placement.
+
+## Version 2 research (2026-12-12) — in progress
+
+- User's v2 list: Google Pay India blocks payments while Rooko's Accessibility service is on; better placement for Pro features; creator-oriented direction; replace the brain logo that resembles BrainPal.
+- **Pause for payments — specified, not built.** User chose a general pause (not Google Pay-only) with a reminder notification. Recorded in PRD section 4.5 / PR-20, SRS FR-081, and AGENTS.md. Plan: [docs/superpowers/plans/2026-12-12-pause-for-payments.md](docs/superpowers/plans/2026-12-12-pause-for-payments.md). Next: user reviews the plan and picks an execution method.
+- **Creator direction — concepts only.** Top 3 picked: Spark + Board (Pinterest-style saves from inside a reel), Dig session (timed goal-led research), Make Mode (feed pause while creating, made vs watched on Today). Spark and Dig need the user's privacy-rule change (keep creator, caption, audio name, link, thumbnail on device); no AGENTS.md change yet.
+- **Logo — concepts only.** User wants to evolve Ready Rook. Concepts on the canvas: Spark, Director, Editor (headphones), Artist; colour test of Spark Rook in pink, sunny, mint, sky, lilac.
+- **Concept canvas (private artifact):** https://claude.ai/artifact/N7DKW8arAdbdkWwc2J8NsN (logo directions, Ready Rook logo concepts, feature screens in Rooko tokens and Google Sans).
+- Pro placement: still open; design once the creator features are settled enough to reserve space.
 
 ## Version 2 start (2026-12-12)
 

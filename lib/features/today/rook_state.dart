@@ -40,44 +40,41 @@ enum RookState {
     sleeping => 'Sleeping',
   };
 
-  String get svgAsset => switch (this) {
-    ready => 'assets/rook/rook-ready.svg',
-    strained => 'assets/rook/rook-strained.svg',
-    injured => 'assets/rook/rook-injured.svg',
-    queasy => 'assets/rook/rook-about-to-vomit.svg',
-    vomiting => 'assets/rook/rook-vomiting.svg',
-    recovering => 'assets/rook/rook-recovering.svg',
-    victorious => 'assets/rook/rook-victorious.svg',
-    sleeping => 'assets/rook/rook-sleeping.svg',
+  static const _eyes = 'assets/brand/paper/eye-states/rook-eyes';
+
+  /// Paper eye mark used for each state (user decision 2026-12-13): the
+  /// eyes replace the pink brain everywhere in the app.
+  String get eyeName => switch (this) {
+    ready => 'bright',
+    strained => 'locked-in',
+    injured => 'glazed',
+    queasy => 'drifting',
+    vomiting => 'spiral',
+    recovering => 'recovering',
+    victorious => 'victorious',
+    sleeping => 'not-watching',
   };
 
+  /// Static transparent frame, used for reduced motion, backgrounding, or a
+  /// Rive failure.
+  String get svgAsset => '$_eyes-$eyeName.svg';
+
+  /// Transparent PNG of the same mark, 512 px wide.
+  String get pngAsset => '$_eyes-$eyeName-512.png';
+
   String get floatingCounterAsset => switch (this) {
-    ready => 'assets/rook/rook-ready-transparent.png',
-    strained => 'assets/rook/rook-strained-transparent.png',
-    injured => 'assets/rook/rook-injured-transparent.png',
-    queasy => 'assets/rook/rook-about-to-vomit-transparent.png',
-    vomiting => 'assets/rook/rook-vomiting-transparent.png',
+    ready || strained || injured || queasy || vomiting => pngAsset,
     recovering || victorious || sleeping => throw StateError(
       '$label is not a floating-counter count pose.',
     ),
   };
 
-  String get riveAsset => switch (this) {
-    ready || strained || injured || queasy => 'assets/rook/rook.riv',
-    vomiting => 'assets/rook/rook-vomiting.riv',
-    recovering => 'assets/rook/rook-recovering.riv',
-    victorious => 'assets/rook/rook-victorious.riv',
-    sleeping => 'assets/rook/rook-sleeping.riv',
-  };
+  /// One Rive file animates every state. Its `Rook` state machine picks the
+  /// pose from the `pose` number input.
+  static const riveAsset = 'assets/rook/rook-eyes.riv';
 
-  bool get usesSharedStateMachine => switch (this) {
-    ready || strained || injured || queasy => true,
-    _ => false,
-  };
-
-  bool get isStrainedInput => this == strained;
-  bool get isInjuredInput => this == injured;
-  bool get isQueasyInput => this == queasy;
+  /// Value for the `pose` input of `assets/rook/rook-eyes.riv`.
+  int get poseInput => index;
 }
 
 class RookRecoveryWindow {
