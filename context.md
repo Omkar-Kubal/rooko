@@ -4,7 +4,7 @@
 
 - Version 1 is complete. The final v1 build is `1.0.1+2`, git tag `v1.0.1`, on Google Play as `com.heykakaa.rooko`. Summary: `docs/release/README.md`. Full v1 work log: `docs/history/v1-progress.md`.
 - User decision 2026-12-12: everything built from now on ships as version 2. Do not add features under 1.x. Version 2 development runs on `release/rooko-2.0.0` at `2.0.0+3` (started 2026-12-12).
-- Version 2 decision (2026-12-12): Pause for payments is free v2 scope (PRD section 4.5, SRS FR-081). Rooko turns its own Accessibility service off with `disableSelf()`; the user re-enables it in Android Settings. It adds Rooko's first notification (`POST_NOTIFICATIONS`, asked only from the in-app pause) and a Quick Settings tile.
+- Version 2 decision (2026-12-12): Pause for payments is free v2 scope (PRD section 4.5, SRS FR-081). Rooko turns its own Accessibility service off with `disableSelf()`; the user re-enables it in Android Settings. It adds Rooko's first notification (`POST_NOTIFICATIONS`, asked only from the in-app pause) and a Quick Settings tile. Every "turn back on" route opens the Accessibility list with Rooko's row highlighted; the per-service page needs a signature permission (2026-12-14). Code: `PaymentPause*.kt`.
 - Sections below are durable v1 decisions; they stay in force for v2 unless a newer entry or the PRD/SRS changes them.
 
 ## Screen-recording evidence (2026-12-07)

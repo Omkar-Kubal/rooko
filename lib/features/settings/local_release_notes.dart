@@ -3,9 +3,9 @@
 /// Keep this list factual and update it with each app release. Older release
 /// history is intentionally not reconstructed.
 abstract final class LocalReleaseNotes {
-  static const version = '1.0.1';
+  static const version = '2.0.0';
   static const entries = <String>[
-    'A new, better-fitting app icon on your home screen.',
+    'Pause Rooko for payment and banking apps from Quick Settings.',
   ];
 
   static List<String> forVersion(String versionName) =>

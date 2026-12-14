@@ -307,7 +307,7 @@ Settings shows a gold crown beside the Focus tools title to mark the planned Pro
 - **Free.** It fixes a breakage, so it is not a Focus tool and has no Pro gate.
 - **Pause:** from a Rooko Quick Settings tile ("Pause for payment") or a "Pause for payment" row in Settings. Rooko turns its own Accessibility service off (`AccessibilityService.disableSelf()`). Android does not let an app turn Accessibility back on, so resuming is always the user's action.
 - **While paused:**
-  - The tile reads "Rooko paused · Tap to resume" and opens Rooko's own Accessibility page in Android Settings (Android 13 and later; older versions open the Accessibility list).
+  - The tile reads "Rooko paused · Tap to resume" and opens the Accessibility list in Android Settings with Rooko's row highlighted (Android does not let other apps open a service's own page).
   - One reminder notification says "Rooko is paused for a payment" with a "Turn back on" action that opens the same page. It stays until tracking resumes, then clears itself.
   - Today shows a "Paused for payment" card with Turn back on, instead of the Sleeping permission state.
   - The floating counter hides, counting and observed-time measurement stop, and Sleep routine and Daily count limit report Unavailable, as they already do on Accessibility loss.

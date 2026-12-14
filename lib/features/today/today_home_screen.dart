@@ -258,6 +258,8 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
 
   RookState get _todayRookState {
     final snapshot = _trackingSnapshot;
+    // A chosen pause, not a fault: Ready, never Sleeping (SRS FR-081).
+    if (_paymentPaused) return RookState.ready;
     return RookState.forToday(
       count: snapshot?.selectedCountedCount ?? 0,
       monitoringAvailable:
@@ -290,6 +292,8 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
               rookState: _todayRookState,
               trackingUnavailable: _trackingUnavailable,
               showPermissionBanner: _hasMissingPermission,
+              paymentPaused: _paymentPaused,
+              onTurnBackOn: _openPaymentPauseSettings,
               permissionBannerMessage: _permissionBannerMessage,
               permissionBannerActionLabel: _consentNeedsAttention
                   ? 'Review'
@@ -333,8 +337,24 @@ class _TodayHomeScreenState extends State<TodayHomeScreen>
       _trackingSnapshot?.bubbleEnabled == true &&
       _trackingSnapshot?.overlayPermissionGranted != true;
 
+  bool get _paymentPaused =>
+      !_trackingUnavailable && _trackingSnapshot?.paymentPaused == true;
+
+  Future<void> _openPaymentPauseSettings() async {
+    var opened = false;
+    try {
+      opened = await widget.trackingPlatform.openPaymentPauseSettings();
+    } catch (_) {}
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Couldn’t open Accessibility settings.')),
+      );
+    }
+  }
+
   bool get _hasMissingPermission =>
       !_trackingUnavailable &&
+      !_paymentPaused &&
       _trackingSnapshot != null &&
       (_consentNeedsAttention ||
           _accessibilityNeedsAttention ||
@@ -502,7 +522,12 @@ class _TodayContent extends StatelessWidget {
     required this.permissionBannerMessage,
     required this.permissionBannerActionLabel,
     required this.onOpenSettings,
+    required this.paymentPaused,
+    required this.onTurnBackOn,
   });
+
+  final bool paymentPaused;
+  final VoidCallback onTurnBackOn;
 
   final List<SupportedApp> selectedApps;
   final TrackingSnapshot? trackingSnapshot;
@@ -550,6 +575,10 @@ class _TodayContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (paymentPaused) ...[
+                  _TodayPaymentPauseCard(onTurnBackOn: onTurnBackOn),
+                  const SizedBox(height: AppSpacing.x3),
+                ],
                 if (showPermissionBanner) ...[
                   _TodayPermissionBanner(
                     message: permissionBannerMessage,
@@ -885,6 +914,62 @@ class _TodayPermissionBanner extends StatelessWidget {
             key: const ValueKey('permission-banner-allow'),
             onPressed: onAllow,
             child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TodayPaymentPauseCard extends StatelessWidget {
+  const _TodayPaymentPauseCard({required this.onTurnBackOn});
+
+  final VoidCallback onTurnBackOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('today-payment-pause-card'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.x3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: colors.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const AppIcon(icon: AppIcons.pause, size: AppIconSizes.small),
+              const SizedBox(width: AppSpacing.x2),
+              Expanded(
+                child: Text(
+                  'Paused for payment',
+                  style: AppTypography.cardTitle.copyWith(
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.x1),
+          Text(
+            'Rooko isn’t counting. Turn it back on when you’re done.',
+            style: AppTypography.supporting.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.x2),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton.tonal(
+              key: const ValueKey('payment-pause-turn-back-on'),
+              onPressed: onTurnBackOn,
+              child: const Text('Turn back on'),
+            ),
           ),
         ],
       ),

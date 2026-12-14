@@ -1301,6 +1301,15 @@ class FakeTrackingPlatform implements TrackingPlatform {
   }
 
   @override
+  Future<bool> pauseForPayment() async => false;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> openPaymentPauseSettings() async => true;
+
+  @override
   Future<bool> openSupportedApp(String appId) async {
     openedAppIds.add(appId);
     return true;

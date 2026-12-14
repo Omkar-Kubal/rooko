@@ -894,6 +894,15 @@ class FakeProgressPlatform implements TrackingPlatform {
   Future<bool> openAccessibilitySettings() async => true;
 
   @override
+  Future<bool> pauseForPayment() async => false;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> openPaymentPauseSettings() async => true;
+
+  @override
   Future<bool> openSupportedApp(String appId) async => true;
 
   @override

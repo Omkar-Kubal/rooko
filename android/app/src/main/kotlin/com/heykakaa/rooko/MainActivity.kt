@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var sleepRoutineChannel: MethodChannel
     private lateinit var dailyCountLimitChannel: MethodChannel
     private var pendingDailyCountLimitOpen = false
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private val detectorVersionRegistry by lazy { DetectorVersionRegistry(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +49,38 @@ class MainActivity : FlutterActivity() {
                 dailyCountLimitChannel.invokeMethod("pendingOpenChanged", null)
             }
         }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST_CODE) return
+        val pending = pendingNotificationPermissionResult ?: return
+        pendingNotificationPermissionResult = null
+        pending.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    /** True when granted or not needed (below API 33). Asked only from the in-app pause. */
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        if (pendingNotificationPermissionResult != null) {
+            result.success(false)
+            return
+        }
+        pendingNotificationPermissionResult = result
+        requestPermissions(
+            arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+            NOTIFICATION_PERMISSION_REQUEST_CODE,
+        )
     }
 
     override fun onResume() {
@@ -438,6 +471,16 @@ class MainActivity : FlutterActivity() {
 
             "openAccessibilitySettings" -> {
                 result.success(openAccessibilitySettings())
+            }
+
+            "pauseForPayment" -> {
+                result.success(SelectedAppAccessibilityService.requestPaymentPause())
+            }
+
+            "requestNotificationPermission" -> requestNotificationPermission(result)
+
+            "openPaymentPauseSettings" -> {
+                result.success(PaymentPauseDestination.start(this))
             }
 
             "openSupportedApp" -> {
@@ -844,6 +887,9 @@ class MainActivity : FlutterActivity() {
                 0L,
             ),
             "localDate" to localDate,
+            // An enabled service is never paused, even if a stale flag survived a crash.
+            "paymentPaused" to (!serviceEnabled &&
+                SelectedAppAccessibilityService.isPaymentPaused(this)),
             "apps" to apps,
         )
     }
@@ -913,6 +959,7 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         private const val SPLASH_SCREEN_MIN_DURATION_MILLIS = 1_500L
+        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 4102
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         const val TRACKING_CHANNEL = "com.heykakaa.rooko/tracking_v1"
         private const val SLEEP_ROUTINE_CHANNEL = "com.heykakaa.rooko/sleep_routine_v1"

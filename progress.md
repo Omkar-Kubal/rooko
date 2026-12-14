@@ -5,6 +5,31 @@
 - **Version 1: complete (2026-12-12).** Final v1 build `1.0.1+2`, tagged `v1.0.1`. Release summary: [docs/release/README.md](docs/release/README.md). The full v1 work log, including QA evidence links, moved to [docs/history/v1-progress.md](docs/history/v1-progress.md).
 - **Version 2: in development** on branch `release/rooko-2.0.0`, version `2.0.0+3` (2026-12-12). All new work ships as version 2. Add v2 entries below, newest first.
 
+## Pause for payments (2026-12-14) — built, checked on the emulator; Google Pay check open
+
+- Built on branch `feat/payment-pause` (from `feat/paper-app-icon`), following [the plan](docs/superpowers/plans/2026-12-12-pause-for-payments.md) and SRS FR-081.
+  - Kotlin: `PaymentPauseStore`, `PaymentPauseController`, `PaymentPauseNotifier`, `PaymentPauseDestination`, `PaymentPauseTileService`, and the `ic_payment_pause_tile` glyph. The manifest gains `POST_NOTIFICATIONS` and the tile service.
+  - Bridge: `paymentPaused` in the tracking snapshot. It is true only while the service is disabled, so a stale flag never shows. New methods: `pauseForPayment`, `requestNotificationPermission`, `openPaymentPauseSettings`.
+  - Flutter: a Settings row under Tracking, shown only while the service runs. The first pause shows a one-line reason sheet, and Continue asks for the permission. A Today "Paused for payment" card replaces the access wall and banner, with Rook in Ready.
+- Change from the plan: Android's per-service Accessibility page (`ACTION_ACCESSIBILITY_DETAILS_SETTINGS`) is not in the public SDK and needs a signature permission. Every route opens the Accessibility list with Rooko's row highlighted instead. PRD 4.5, SRS FR-081, AGENTS.md and the plan record this.
+- Verification:
+  - `gradlew :app:testDebugUnitTest` passed, including 13 new payment-pause tests.
+  - `flutter analyze` reports one existing Rive deprecation info.
+  - `flutter test` passed all 280 tests (9 new).
+  - `flutter build apk --debug` succeeded.
+- API 36 emulator (`RookoSleepRoutineApi36`; service enabled with `adb settings put`):
+  - Tile click: the service turned off, the flag was written, and notification 4101 was posted at importance LOW. The tile shows "Rooko paused". Tapping the paused tile or the notification opened the Accessibility list with Rooko tracking at the top.
+  - Today showed the card with the Ready eyes and no wall.
+  - Re-enabling the service cleared the flag and the notification.
+  - Settings row on first use: the reason sheet appeared, Continue showed the system notification prompt, and Don't allow still paused with no notification. The row then hid and access showed Off.
+  - The sheet buttons were left-aligned on the device; they are now aligned to the end. That fix passed widget tests but was not rechecked on the emulator.
+- Open:
+  - The Google Pay India check on a Play-installed build (FR-081 device evidence).
+  - An Android 12 or lower check.
+  - Whether OEM Settings apps (OnePlus) honour the row highlight.
+  - TalkBack pass on the card and row.
+- Not committed to `release/rooko-2.0.0`; branch not pushed.
+
 ## Eyes everywhere and smaller counter (2026-12-13) — implemented and checked on a phone
 
 - User direction: replace the pink brain with the eye states everywhere in the app, animate them in Rive, add a light outline so they read on black, and shrink the floating counter to the minimum.
@@ -53,7 +78,7 @@
 ## Version 2 research (2026-12-12) — in progress
 
 - User's v2 list: Google Pay India blocks payments while Rooko's Accessibility service is on; better placement for Pro features; creator-oriented direction; replace the brain logo that resembles BrainPal.
-- **Pause for payments — specified, not built.** User chose a general pause (not Google Pay-only) with a reminder notification. Recorded in PRD section 4.5 / PR-20, SRS FR-081, and AGENTS.md. Plan: [docs/superpowers/plans/2026-12-12-pause-for-payments.md](docs/superpowers/plans/2026-12-12-pause-for-payments.md). Next: user reviews the plan and picks an execution method.
+- **Pause for payments — built 2026-12-14** (see the entry above). Spec: PRD section 4.5 / PR-20, SRS FR-081, AGENTS.md.
 - **Creator direction — concepts only.** Top 3 picked: Spark + Board (Pinterest-style saves from inside a reel), Dig session (timed goal-led research), Make Mode (feed pause while creating, made vs watched on Today). Spark and Dig need the user's privacy-rule change (keep creator, caption, audio name, link, thumbnail on device); no AGENTS.md change yet.
 - **Logo — concepts only.** User wants to evolve Ready Rook. Concepts on the canvas: Spark, Director, Editor (headphones), Artist; colour test of Spark Rook in pink, sunny, mint, sky, lilac.
 - **Concept canvas (private artifact):** https://claude.ai/artifact/N7DKW8arAdbdkWwc2J8NsN (logo directions, Ready Rook logo concepts, feature screens in Rooko tokens and Google Sans).
