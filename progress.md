@@ -11,6 +11,9 @@
 - User decision: ship without the Google Pay India device check, because the device is not available yet. Store and in-app copy make no promise that payments are fixed.
 - Store graphics: the pink brain was replaced by the eye states in seven phone screenshots and the feature graphic, edited directly in the PNGs. The Claude Design source canvases still show the brain. Listing text and release notes updated.
 - Verification: `flutter analyze` one known Rive info; `flutter test` 280 passed, and the settings tests passed again after the notes change; `gradlew :app:testDebugUnitTest` passed. API 36 emulator: the pause sheet buttons now sit at the right edge.
+- PR 1 merged into `release/rooko-2.0.0`. The first release build failed lint because `splash_icon_background` existed only in `values-night`; a base value fixed it.
+- Signed bundle `build/app/outputs/bundle/release/app-release.aab`, `2.0.0 (3)`, 99.7 MB, upload key verified. Build command: `flutter build appbundle --release --dart-define-from-file=dart_defines.json`. The matching x64 release APK launched on the API 36 emulator, and the Quick Settings tile switched tracking off with no crash.
+- Next: upload the bundle, release notes, listing text and graphics in Play Console, then send for review. Not uploaded yet.
 
 ## Pause for payments (2026-12-14) — built, checked on the emulator; Google Pay check open
 

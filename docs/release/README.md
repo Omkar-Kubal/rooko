@@ -21,14 +21,13 @@ Known open items carried into version 2:
 - Counter accuracy is unvalidated beyond manual device tests; Progress keeps estimated days unverified.
 - Deferred by the PRD: Daily count limit overrides and unlock challenges, optional sync.
 
-## Version 2 — in development
+## Version 2 — bundle built, not yet on Play (2026-12-15)
 
 | Item | Value |
 | --- | --- |
 | Branch | `release/rooko-2.0.0`, started 2026-12-12 from tag `v1.0.1` |
 | Version | `2.0.0+3` in `pubspec.yaml` (Play versionCode 3) |
 
-Before the v2 release build:
+Final v2 scope: Paper logo, eye states and Pause for payments. After v2, Rooko is in maintenance: crash and policy fixes only (user decision 2026-12-15).
 
-- Replace the 1.0.1 notes in `lib/features/settings/local_release_notes.dart` (set `version` to `2.0.0`) and in `playstore/whats-new.md`.
-- Record v2 scope decisions in `docs/PRD.md` and `docs/SRS.md`, and status in the root `progress.md`.
+Open: the Google Pay India check on a Play-installed build.
