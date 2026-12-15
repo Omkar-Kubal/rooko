@@ -203,7 +203,7 @@ class ProUnlockBanner extends StatelessWidget {
           child: Row(
             children: [
               Image.asset(
-                'assets/rook/rook-victorious-transparent.png',
+                'assets/brand/paper/eye-states/rook-eyes-victorious-512.png',
                 width: 56,
                 height: 56,
                 excludeFromSemantics: true,
@@ -514,7 +514,7 @@ class _RookoProPaywallScreenState extends State<RookoProPaywallScreen> {
                 children: [
                   Center(
                     child: Image.asset(
-                      'assets/rook/rook-victorious-transparent.png',
+                      'assets/brand/paper/eye-states/rook-eyes-victorious-512.png',
                       width: 112,
                       height: 112,
                       excludeFromSemantics: true,
@@ -886,7 +886,7 @@ class RookoProUnlockedScreen extends StatelessWidget {
                   children: [
                     Center(
                       child: Image.asset(
-                        'assets/rook/rook-victorious-transparent.png',
+                        'assets/brand/paper/eye-states/rook-eyes-victorious-512.png',
                         width: 180,
                         height: 180,
                         excludeFromSemantics: true,

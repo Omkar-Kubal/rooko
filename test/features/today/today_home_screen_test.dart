@@ -140,6 +140,77 @@ void main() {
     },
   );
 
+  testWidgets('payment pause shows its card instead of the access wall', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'rooko_selected_supported_apps': ['youtube'],
+    });
+    final tracking = FakeTodayTrackingPlatform()
+      ..serviceEnabled = false
+      ..serviceOperational = false
+      ..paymentPaused = true;
+
+    await _pumpToday(tester, tracking);
+
+    expect(find.byKey(const ValueKey('today-permission-wall')), findsNothing);
+    expect(find.byKey(const ValueKey('today-permission-banner')), findsNothing);
+    expect(find.text('Paused for payment'), findsOneWidget);
+    expect(
+      find.text('Rooko isn’t counting. Turn it back on when you’re done.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('payment-pause-turn-back-on')));
+    await tester.pumpAndSettle();
+    expect(tracking.paymentPauseSettingsCalls, 1);
+
+    tracking
+      ..serviceEnabled = true
+      ..serviceOperational = true
+      ..paymentPaused = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('today-payment-pause-card')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('payment pause card fits 200% text', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'rooko_selected_supported_apps': ['youtube'],
+    });
+    final tracking = FakeTodayTrackingPlatform()
+      ..serviceEnabled = false
+      ..serviceOperational = false
+      ..paymentPaused = true;
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final theme in [ThemeData.light(), ThemeData.dark()]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: true,
+                textScaler: const TextScaler.linear(2),
+              ),
+              child: TodayHomeScreen(trackingPlatform: tracking),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Paused for payment'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('missing access shows a wall that routes to Settings', (
     tester,
   ) async {
@@ -752,6 +823,8 @@ class FakeTodayTrackingPlatform implements TrackingPlatform {
   int instagramEstimatedCount = 0;
   int snapshotCalls = 0;
   bool bubbleEnabled = false;
+  bool paymentPaused = false;
+  int paymentPauseSettingsCalls = 0;
 
   @override
   Future<ProgressRange> queryProgress(
@@ -778,6 +851,7 @@ class FakeTodayTrackingPlatform implements TrackingPlatform {
       serviceEnabled: serviceEnabled,
       serviceOperational: serviceOperational,
       serviceInterruptedToday: serviceInterruptedToday,
+      paymentPaused: paymentPaused,
       consentAcknowledged: consentAcknowledged,
       bubbleEnabled: bubbleEnabled,
       debugCountingEnabled: debugCountingEnabled,
@@ -814,6 +888,18 @@ class FakeTodayTrackingPlatform implements TrackingPlatform {
 
   @override
   Future<bool> openAccessibilitySettings() async => true;
+
+  @override
+  Future<bool> pauseForPayment() async => false;
+
+  @override
+  Future<bool> requestNotificationPermission() async => true;
+
+  @override
+  Future<bool> openPaymentPauseSettings() async {
+    paymentPauseSettingsCalls++;
+    return true;
+  }
 
   @override
   Future<bool> openSupportedApp(String appId) async => true;

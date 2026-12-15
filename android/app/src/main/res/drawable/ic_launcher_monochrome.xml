@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paper's ring and pupil geometry from assets/brand/paper/rooko-paper-monochrome.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.57275"
+        android:pathData="M53.4375,54a12.09375,12.09375 0,1 1,-24.1875 0a12.09375,12.09375 0,1 1,24.1875 0 M78.75,54a12.09375,12.09375 0,1 1,-24.1875 0a12.09375,12.09375 0,1 1,24.1875 0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M47.390625,51.58125a8.465625,8.465625 0,1 1,-16.93125 0a8.465625,8.465625 0,1 1,16.93125 0 M72.703125,51.58125a8.465625,8.465625 0,1 1,-16.93125 0a8.465625,8.465625 0,1 1,16.93125 0" />
+</vector>

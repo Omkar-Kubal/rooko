@@ -1,6 +1,5 @@
 package com.heykakaa.rooko
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -10,7 +9,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -31,8 +29,6 @@ internal class SleepRoutinePauseOverlay(
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var window: View? = null
     private var countdownView: TextView? = null
-    private var bubbleOverlayView: ImageView? = null
-    private var bubblePulseAnimator: ValueAnimator? = null
     private var activeEndMillis = 0L
     private var activeStartDate: LocalDate? = null
     private var activeAppId: String? = null
@@ -110,26 +106,15 @@ internal class SleepRoutinePauseOverlay(
                 addView(textView("Sleep Routine is active too", 14f, Color.rgb(189, 189, 189)))
             }
             addView(spacer(12))
-            addView(FrameLayout(context).apply {
-                val artworkSize = 212.dp()
-                addView(ImageView(context).apply {
-                    setImageResource(if (until != null) R.drawable.rooko_sleep_routine else countPoseResource(count ?: 0))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = if (until != null) "Rook resting" else "Rook at today's count"
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                }, FrameLayout.LayoutParams(artworkSize, artworkSize))
-                if (until != null) {
-                    val bubbleImage = ImageView(context).apply {
-                        setImageResource(R.drawable.rooko_sleep_routine_bubble)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        alpha = 0f
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }
-                    bubbleOverlayView = bubbleImage
-                    addView(bubbleImage, FrameLayout.LayoutParams(artworkSize, artworkSize))
-                }
-                layoutParams = LinearLayout.LayoutParams(artworkSize, artworkSize)
-            })
+            addView(ImageView(context).apply {
+                setImageResource(
+                    if (until != null) R.drawable.rooko_eyes_sleep_routine
+                    else R.drawable.rooko_eyes_daily_limit,
+                )
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = if (until != null) "Rook resting" else "Rook's eyes paused"
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            }, LinearLayout.LayoutParams(ARTWORK_WIDTH_DP.dp(), ARTWORK_HEIGHT_DP.dp()))
             addView(spacer(4))
             if (until != null) {
                 addView(
@@ -245,9 +230,6 @@ internal class SleepRoutinePauseOverlay(
         activeCount = count
         return try {
             windowManager.addView(root, parameters)
-            root.post {
-                if (window === root) bubbleOverlayView?.let(::startBubblePulse)
-            }
             if (until != null) updateCountdown()
             true
         } catch (_: SecurityException) {
@@ -278,9 +260,6 @@ internal class SleepRoutinePauseOverlay(
 
     private fun clearWindowState() {
         handler.removeCallbacks(countdownTick)
-        bubblePulseAnimator?.cancel()
-        bubblePulseAnimator = null
-        bubbleOverlayView = null
         countdownView = null
         activeEndMillis = 0L
         activeStartDate = null
@@ -302,25 +281,6 @@ internal class SleepRoutinePauseOverlay(
     }
 
     private val countdownTick = Runnable { updateCountdown() }
-
-    private fun startBubblePulse(bubble: ImageView) {
-        bubble.alpha = 0f
-        bubble.scaleX = 1f
-        bubble.scaleY = 1f
-        if (!ValueAnimator.areAnimatorsEnabled()) return
-
-        bubblePulseAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = BUBBLE_PULSE_DURATION_MILLIS
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { animator ->
-                val progress = animator.animatedValue as Float
-                bubble.alpha = MAX_BUBBLE_OVERLAY_ALPHA * progress
-            }
-            start()
-        }
-    }
 
     private fun actionButton(label: String, primary: Boolean, onClick: () -> Unit) =
         TextView(context).apply {
@@ -364,14 +324,6 @@ internal class SleepRoutinePauseOverlay(
         else -> "This short-form feed is paused"
     }
 
-    private fun countPoseResource(count: Int): Int = when (RookCountPose.fromCount(count)) {
-        RookCountPose.READY -> R.drawable.rooko_count_ready
-        RookCountPose.STRAINED -> R.drawable.rooko_count_strained
-        RookCountPose.INJURED -> R.drawable.rooko_count_injured
-        RookCountPose.QUEASY -> R.drawable.rooko_count_queasy
-        RookCountPose.VOMITING -> R.drawable.rooko_count_vomiting
-    }
-
     private fun spacer(heightDp: Int) = View(context).apply {
         layoutParams = LinearLayout.LayoutParams(1, heightDp.dp())
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -389,8 +341,8 @@ internal class SleepRoutinePauseOverlay(
     private companion object {
         const val PAUSE_SURFACE_HEIGHT_RATIO = 0.79
         const val COUNTDOWN_TICK_MILLIS = 1_000L
-        const val BUBBLE_PULSE_DURATION_MILLIS = 2_200L
-        const val MAX_BUBBLE_OVERLAY_ALPHA = 0.75f
+        const val ARTWORK_WIDTH_DP = 212
+        const val ARTWORK_HEIGHT_DP = 108 // 212 dp at the outlined export's 384 x 196 aspect
     }
 }
 

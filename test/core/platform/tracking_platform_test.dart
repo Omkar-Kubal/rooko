@@ -107,6 +107,31 @@ void main() {
     expect(youtube.countedCount, 7);
   });
 
+  test('snapshot parses paymentPaused, defaulting to false', () {
+    expect(
+      TrackingSnapshot.fromMap({'paymentPaused': true}).paymentPaused,
+      isTrue,
+    );
+    expect(TrackingSnapshot.fromMap(const {}).paymentPaused, isFalse);
+  });
+
+  test('payment pause methods use the tracking channel', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          return true;
+        });
+    expect(await platform.pauseForPayment(), isTrue);
+    expect(await platform.requestNotificationPermission(), isTrue);
+    expect(await platform.openPaymentPauseSettings(), isTrue);
+    expect(calls, [
+      'pauseForPayment',
+      'requestNotificationPermission',
+      'openPaymentPauseSettings',
+    ]);
+  });
+
   test('sends only supported app ids in stable order', () async {
     MethodCall? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

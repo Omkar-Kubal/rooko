@@ -129,7 +129,7 @@ class _RookPrivacyBridgeScreenState extends State<RookPrivacyBridgeScreen>
                           width: 136,
                           height: 132,
                           child: SvgPicture.asset(
-                            'assets/rook/rook-ready.svg',
+                            'assets/brand/paper/eye-states/rook-eyes-bright.svg',
                             fit: BoxFit.contain,
                           ),
                         ),

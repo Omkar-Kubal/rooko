@@ -7,7 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_typography.dart';
 
-const _readyRookSvg = 'assets/rook/rook-ready.svg';
+const _readyRookSvg = 'assets/brand/paper/eye-states/rook-eyes-bright.svg';
 
 enum RookIntroPhase { gathering, revealed }
 

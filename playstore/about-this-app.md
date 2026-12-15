@@ -30,9 +30,10 @@ Rooko only pauses the short-video feed. It never blocks the whole app, so messag
 Free: see your scrolling habit
 
 • One daily count of Reels and Shorts across Instagram and YouTube, with each app's share.
-• Rook, a small brain companion whose expression changes as your count grows.
+• Rook, a pair of eyes whose expression changes as your count grows.
 • Progress: Day view with an hourly chart, and Week view with your highest day and daily totals.
 • An optional floating counter that shows today's count right over the feed.
+• Pause Rooko from Quick Settings before using a payment or banking app, then turn it back on in Android Settings.
 
 Rooko Pro
 

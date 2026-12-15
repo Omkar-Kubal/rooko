@@ -223,9 +223,24 @@ class SelectedAppAccessibilityService : AccessibilityService() {
             scheduleObservedFeedHeartbeat()
         }
     }
+    private val paymentPauseController by lazy {
+        PaymentPauseController(
+            store = PaymentPauseStore(trackingPreferences()),
+            reminder = PaymentPauseNotifier(this),
+            clock = System::currentTimeMillis,
+            teardown = {
+                hideFloatingCounterImmediately()
+                hideSleepRoutinePauseOverlay()
+            },
+            disable = { disableSelf() },
+        )
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        paymentPauseController.onServiceConnected()
         instance = this
+        PaymentPauseTileService.requestRefresh(this)
         serviceHealth.onServiceConnected()
         registerScreenStateReceiver()
         registerPackageChangeReceiver()
@@ -589,6 +604,7 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         }
         recognizedFeedAppIds.clear()
         if (instance === this) instance = null
+        PaymentPauseTileService.requestRefresh(this)
         super.onDestroy()
     }
 
@@ -2853,6 +2869,20 @@ class SelectedAppAccessibilityService : AccessibilityService() {
         fun hideFloatingCounter() {
             instance?.hideFloatingCounterImmediately()
         }
+
+        fun isConnected(): Boolean = instance != null
+
+        /** User-initiated only (SRS FR-081); false when the service is not running. */
+        fun requestPaymentPause(): Boolean {
+            val service = instance ?: return false
+            val paused = service.paymentPauseController.pause()
+            PaymentPauseTileService.requestRefresh(service)
+            return paused
+        }
+
+        fun isPaymentPaused(context: Context): Boolean = PaymentPauseStore(
+            context.getSharedPreferences(TRACKING_PREFERENCES, Context.MODE_PRIVATE),
+        ).isPaused
 
         fun isEnabled(context: Context): Boolean {
             if (

@@ -8,8 +8,8 @@ class RookMascot extends StatefulWidget {
   const RookMascot({
     super.key,
     required this.state,
-    this.width = 196,
-    this.height = 184,
+    this.width = 220,
+    this.height = 112,
   });
 
   final RookState state;
@@ -48,10 +48,10 @@ class _RookMascotState extends State<RookMascot> with WidgetsBindingObserver {
     setState(() => _isForeground = isForeground);
   }
 
-  rive.FileLoader _fileLoaderFor(RookState state) => _fileLoaders.putIfAbsent(
-    state.riveAsset,
+  rive.FileLoader _fileLoader() => _fileLoaders.putIfAbsent(
+    RookState.riveAsset,
     () => rive.FileLoader.fromAsset(
-      state.riveAsset,
+      RookState.riveAsset,
       riveFactory: rive.Factory.flutter,
     ),
   );
@@ -62,11 +62,9 @@ class _RookMascotState extends State<RookMascot> with WidgetsBindingObserver {
     excludeFromSemantics: true,
   );
 
-  void _selectSharedPose(rive.RiveWidgetController controller) {
-    final machine = controller.stateMachine;
-    machine.boolean('isStrained')?.value = widget.state.isStrainedInput;
-    machine.boolean('isInjured')?.value = widget.state.isInjuredInput;
-    machine.boolean('isQueasy')?.value = widget.state.isQueasyInput;
+  void _selectPose(rive.RiveWidgetController controller) {
+    controller.stateMachine.number('pose')?.value = widget.state.poseInput
+        .toDouble();
   }
 
   @override
@@ -84,16 +82,13 @@ class _RookMascotState extends State<RookMascot> with WidgetsBindingObserver {
           child: useStaticFrame
               ? _buildFrame()
               : rive.RiveWidgetBuilder(
-                  key: ValueKey(widget.state.riveAsset),
-                  fileLoader: _fileLoaderFor(widget.state),
+                  fileLoader: _fileLoader(),
                   stateMachineSelector: rive.StateMachineSelector.byName(
                     'Rook',
                   ),
                   builder: (context, state) => switch (state) {
                     rive.RiveLoaded(:final controller) => () {
-                      if (widget.state.usesSharedStateMachine) {
-                        _selectSharedPose(controller);
-                      }
+                      _selectPose(controller);
                       return rive.RiveWidget(
                         controller: controller,
                         fit: rive.Fit.contain,

@@ -85,6 +85,7 @@ class TrackingSnapshot {
     required this.checkedAtMillis,
     this.lastDetectionAtMillis = 0,
     this.lastValidatedFeedExitAtMillis = 0,
+    this.paymentPaused = false,
     required this.localDate,
     required this.apps,
   });
@@ -102,6 +103,9 @@ class TrackingSnapshot {
   final int checkedAtMillis;
   final int lastDetectionAtMillis;
   final int lastValidatedFeedExitAtMillis;
+
+  /// The user switched Accessibility off from Rooko for a payment (SRS FR-081).
+  final bool paymentPaused;
   final String localDate;
   final Map<String, AppTrackingSnapshot> apps;
 
@@ -175,6 +179,7 @@ class TrackingSnapshot {
       lastValidatedFeedExitAtMillis: _intValue(
         map['lastValidatedFeedExitAtMillis'],
       ),
+      paymentPaused: map['paymentPaused'] as bool? ?? false,
       localDate: map['localDate'] as String? ?? '',
       apps: apps,
     );
@@ -191,6 +196,15 @@ abstract interface class TrackingPlatform {
   Future<bool> openOverlaySettings();
 
   Future<bool> openAccessibilitySettings();
+
+  /// Switches Rooko's Accessibility service off; false when it is not running.
+  Future<bool> pauseForPayment();
+
+  /// True when granted or not needed. Asked only from the in-app pause.
+  Future<bool> requestNotificationPermission();
+
+  /// Opens Android's Accessibility settings with Rooko highlighted.
+  Future<bool> openPaymentPauseSettings();
 
   Future<bool> openSupportedApp(String appId);
 
@@ -273,6 +287,19 @@ class MethodChannelTrackingPlatform implements TrackingPlatform {
   @override
   Future<bool> openAccessibilitySettings() async =>
       await channel.invokeMethod<bool>('openAccessibilitySettings') ?? false;
+
+  @override
+  Future<bool> pauseForPayment() async =>
+      await channel.invokeMethod<bool>('pauseForPayment') ?? false;
+
+  @override
+  Future<bool> requestNotificationPermission() async =>
+      await channel.invokeMethod<bool>('requestNotificationPermission') ??
+      false;
+
+  @override
+  Future<bool> openPaymentPauseSettings() async =>
+      await channel.invokeMethod<bool>('openPaymentPauseSettings') ?? false;
 
   @override
   Future<bool> openSupportedApp(String appId) async {

@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Asked only from the in-app Pause for payment; declining still pauses. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission
         android:name="com.google.android.gms.permission.AD_ID"
         tools:node="remove" />
@@ -69,6 +71,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/scroll_accessibility_service" />
+        </service>
+        <service
+            android:name=".PaymentPauseTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_payment_pause_tile"
+            android:label="Pause for payment"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -18,6 +18,96 @@ import '../../support/fake_pro_billing.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  group('Pause for payment', () {
+    FakeSettingsPlatform running() => FakeSettingsPlatform()
+      ..snapshot = _snapshot(serviceEnabled: true, serviceOperational: true);
+
+    testWidgets('row shows only while the service runs, with no Pro crown', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = FakeSettingsPlatform();
+      await _pumpSettings(tester, platform);
+      expect(
+        find.byKey(const ValueKey('settings-payment-pause')),
+        findsNothing,
+      );
+
+      platform.snapshot = _snapshot(
+        serviceEnabled: true,
+        serviceOperational: true,
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('settings-payment-pause'));
+      expect(row, findsOneWidget);
+      expect(find.text('Pause for payment'), findsOneWidget);
+      expect(
+        find
+            .descendant(of: row, matching: find.byType(AppIcon))
+            .evaluate()
+            .where((e) => (e.widget as AppIcon).icon == AppIcons.crown),
+        isEmpty,
+      );
+    });
+
+    testWidgets('first pause explains, asks permission, then pauses', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = running();
+      await _pumpSettings(tester, platform);
+
+      await tester.tap(find.byKey(const ValueKey('settings-payment-pause')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Rooko can remind you to turn tracking back on.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('payment-pause-continue')));
+      await tester.pumpAndSettle();
+      expect(platform.paymentPauseCalls, ['permission', 'pause']);
+
+      // The reason is shown once; later pauses go straight through.
+      await tester.tap(find.byKey(const ValueKey('settings-payment-pause')));
+      await tester.pumpAndSettle();
+      expect(platform.paymentPauseCalls, ['permission', 'pause', 'pause']);
+    });
+
+    testWidgets('declined permission still pauses', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = running()..grantNotifications = false;
+      await _pumpSettings(tester, platform);
+      await tester.tap(find.byKey(const ValueKey('settings-payment-pause')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('payment-pause-continue')));
+      await tester.pumpAndSettle();
+      expect(platform.paymentPauseCalls, ['permission', 'pause']);
+    });
+
+    testWidgets('Not now pauses without asking', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = running();
+      await _pumpSettings(tester, platform);
+      await tester.tap(find.byKey(const ValueKey('settings-payment-pause')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('payment-pause-not-now')));
+      await tester.pumpAndSettle();
+      expect(platform.paymentPauseCalls, ['pause']);
+    });
+
+    testWidgets('row fits 200% text', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await _pumpSettings(tester, running(), textScale: 2);
+      expect(
+        find.byKey(const ValueKey('settings-payment-pause')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('opens Focus tools and the Creator shelf from Settings', (
     tester,
   ) async {
@@ -909,6 +999,8 @@ class FakeSettingsPlatform implements TrackingPlatform {
   bool bubbleEnabled = false;
   int accessibilitySettingsCalls = 0;
   int overlaySettingsCalls = 0;
+  bool grantNotifications = true;
+  final List<String> paymentPauseCalls = [];
 
   @override
   Future<void> setSelectedApps(Set<String> appIds) async {
@@ -938,6 +1030,21 @@ class FakeSettingsPlatform implements TrackingPlatform {
     accessibilitySettingsCalls++;
     return true;
   }
+
+  @override
+  Future<bool> pauseForPayment() async {
+    paymentPauseCalls.add('pause');
+    return true;
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    paymentPauseCalls.add('permission');
+    return grantNotifications;
+  }
+
+  @override
+  Future<bool> openPaymentPauseSettings() async => true;
 
   @override
   Future<bool> openSupportedApp(String appId) async => true;

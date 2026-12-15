@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.WindowManager
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -31,6 +32,16 @@ class SleepRoutinePauseOverlayTest {
         val roots = Shadow.extract<ShadowWindowManagerImpl>(windowManager).views
         fun walk(view: View): List<String> = when (view) {
             is TextView -> listOf(view.text.toString())
+            is ViewGroup -> (0 until view.childCount).flatMap { walk(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        return roots.flatMap(::walk)
+    }
+
+    private fun artwork(): List<ImageView> {
+        val roots = Shadow.extract<ShadowWindowManagerImpl>(windowManager).views
+        fun walk(view: View): List<ImageView> = when (view) {
+            is ImageView -> listOf(view)
             is ViewGroup -> (0 until view.childCount).flatMap { walk(view.getChildAt(it)) }
             else -> emptyList()
         }
@@ -85,6 +96,7 @@ class SleepRoutinePauseOverlayTest {
         assertTrue(text.contains("Return to Rooko"))
         assertFalse(text.contains("Cancel tonight"))
         assertFalse(text.contains("UNTIL YOUR SCHEDULE ENDS"))
+        assertEquals(listOf("Rook's eyes paused"), artwork().map { it.contentDescription })
         overlay.hide()
     }
 
@@ -100,6 +112,7 @@ class SleepRoutinePauseOverlayTest {
         assertTrue(text.any { it.contains("limit is reached") })
         assertTrue(text.contains("UNTIL YOUR SCHEDULE ENDS"))
         assertTrue(text.contains("Cancel tonight"))
+        assertEquals(listOf("Rook resting"), artwork().map { it.contentDescription })
         overlay.hide()
     }
 }

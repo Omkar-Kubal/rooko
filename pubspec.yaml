@@ -70,38 +70,24 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/rook/brand-studies/rook-app-icon-provisional.png
-    - assets/rook/rook-app-logo-transparent.png
-    - assets/rook/rook-app-mark.svg
-    - assets/rook/rook.riv
-    - assets/rook/rook-vomiting.riv
-    - assets/rook/rook-recovering.riv
-    - assets/rook/rook-victorious.riv
-    - assets/rook/rook-sleeping.riv
-    - assets/rook/rook-sleep-routine.riv
-    - assets/rook/rook-ready.svg
-    - assets/rook/rook-angry-concept.svg
-    - assets/rook/rook-injured-bandaged-concept.svg
-    - assets/rook/rook-unconscious-concept.svg
-    - assets/rook/rook-dizzy-concept.svg
-    - assets/rook/rook-ready-transparent.png
-    - assets/rook/rook-strained.svg
-    - assets/rook/rook-injured.svg
-    - assets/rook/rook-about-to-vomit.svg
-    - assets/rook/rook-vomiting.svg
-    - assets/rook/rook-recovering.svg
-    - assets/rook/rook-victorious.svg
-    - assets/rook/rook-sleeping.svg
-    - assets/rook/rook-sleep-routine.svg
-    - assets/rook/rook-strained-transparent.png
-    - assets/rook/rook-injured-transparent.png
-    - assets/rook/rook-about-to-vomit-transparent.png
-    - assets/rook/rook-vomiting-transparent.png
-    - assets/rook/rook-recovering-transparent.png
-    - assets/rook/rook-victorious-transparent.png
-    - assets/rook/rook-sleeping-transparent.png
-    - assets/rook/rook-sleep-routine-transparent.png
-    - assets/rook/rook-sleep-routine-bubble-overlay.png
+    - assets/brand/paper/
+    - assets/brand/paper/eye-states/rook-eyes-bright.svg
+    - assets/brand/paper/eye-states/rook-eyes-bright-512.png
+    - assets/brand/paper/eye-states/rook-eyes-locked-in.svg
+    - assets/brand/paper/eye-states/rook-eyes-locked-in-512.png
+    - assets/brand/paper/eye-states/rook-eyes-glazed.svg
+    - assets/brand/paper/eye-states/rook-eyes-glazed-512.png
+    - assets/brand/paper/eye-states/rook-eyes-drifting.svg
+    - assets/brand/paper/eye-states/rook-eyes-drifting-512.png
+    - assets/brand/paper/eye-states/rook-eyes-spiral.svg
+    - assets/brand/paper/eye-states/rook-eyes-spiral-512.png
+    - assets/brand/paper/eye-states/rook-eyes-recovering.svg
+    - assets/brand/paper/eye-states/rook-eyes-recovering-512.png
+    - assets/brand/paper/eye-states/rook-eyes-victorious.svg
+    - assets/brand/paper/eye-states/rook-eyes-victorious-512.png
+    - assets/brand/paper/eye-states/rook-eyes-not-watching.svg
+    - assets/brand/paper/eye-states/rook-eyes-not-watching-512.png
+    - assets/rook/rook-eyes.riv
     - assets/supported-app-icons/
     - assets/onboarding/counter-preview/morning-coffee.png
     - assets/onboarding/counter-preview/city-walk.png

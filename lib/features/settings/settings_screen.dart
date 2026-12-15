@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/design_system/app_colors.dart';
 import '../../core/design_system/app_icons.dart';
@@ -487,6 +488,85 @@ class _SettingsScreenState extends State<SettingsScreen>
     }
   }
 
+  static const _paymentPauseReasonShownKey = 'payment_pause_reason_shown';
+
+  /// User-initiated pause for payment and banking apps (SRS FR-081). Free.
+  Future<void> _pauseForPayment() async {
+    if (_busy) return;
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (preferences.getBool(_paymentPauseReasonShownKey) != true) {
+      final askPermission = await _showPaymentPauseReason();
+      if (askPermission == null || !mounted) return;
+      await preferences.setBool(_paymentPauseReasonShownKey, true);
+      if (askPermission) {
+        // Declining still pauses; the reminder is simply not shown.
+        try {
+          await widget.trackingPlatform.requestNotificationPermission();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final paused = await widget.trackingPlatform.pauseForPayment();
+      if (!paused) _showMessage('Couldn’t pause Rooko. Try again.');
+    } catch (_) {
+      _showMessage('Couldn’t pause Rooko. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    await _refreshTracking();
+  }
+
+  /// Returns true for Continue, false for Not now, null when dismissed.
+  Future<bool?> _showPaymentPauseReason() => showModalBottomSheet<bool>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (sheetContext) => SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.x4,
+        AppSpacing.x2,
+        AppSpacing.x4,
+        AppSpacing.x4,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Pause for payment', style: AppTypography.sectionTitle),
+          const SizedBox(height: AppSpacing.x2),
+          Text(
+            'Rooko can remind you to turn tracking back on.',
+            style: AppTypography.body,
+          ),
+          const SizedBox(height: AppSpacing.x4),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.x2,
+              runSpacing: AppSpacing.x2,
+              children: [
+                TextButton(
+                  key: const ValueKey('payment-pause-not-now'),
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                  child: const Text('Not now'),
+                ),
+                FilledButton(
+                  key: const ValueKey('payment-pause-continue'),
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  child: const Text('Continue'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -595,6 +675,24 @@ class _SettingsScreenState extends State<SettingsScreen>
                         child: Text(accessActionLabel),
                       ),
               ),
+              if (_snapshot?.serviceEnabled == true &&
+                  _snapshot?.serviceOperational == true)
+                ListTile(
+                  key: const ValueKey('settings-payment-pause'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const _SettingsGlyph(icon: AppIcons.pause),
+                  onTap: _busy ? null : _pauseForPayment,
+                  title: Text(
+                    'Pause for payment',
+                    style: AppTypography.cardTitle,
+                  ),
+                  subtitle: Text(
+                    'For payment and banking apps that block Accessibility',
+                    style: AppTypography.supporting.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.x4),
@@ -769,7 +867,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ClipRRect(
                     borderRadius: BorderRadius.circular(AppRadii.card),
                     child: Image.asset(
-                      'assets/rook/rook-app-logo-transparent.png',
+                      'assets/brand/paper/rooko-paper-icon-1024.png',
                       width: 64,
                       height: 64,
                       fit: BoxFit.contain,
