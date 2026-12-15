@@ -6,6 +6,7 @@ abstract final class LocalReleaseNotes {
   static const version = '2.0.0';
   static const entries = <String>[
     'Pause Rooko for payment and banking apps from Quick Settings.',
+    'New logo, and a new look for Rook.',
   ];
 
   static List<String> forVersion(String versionName) =>

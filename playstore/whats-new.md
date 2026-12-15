@@ -7,6 +7,7 @@ Keep in step with `lib/features/settings/local_release_notes.dart`.
 ```
 <en-US>
 • Pause Rooko for payment and banking apps from Quick Settings.
+• New logo, and a new look for Rook.
 </en-US>
 ```
 

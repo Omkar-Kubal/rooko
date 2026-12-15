@@ -5,6 +5,13 @@
 - **Version 1: complete (2026-12-12).** Final v1 build `1.0.1+2`, tagged `v1.0.1`. Release summary: [docs/release/README.md](docs/release/README.md). The full v1 work log, including QA evidence links, moved to [docs/history/v1-progress.md](docs/history/v1-progress.md).
 - **Version 2: in development** on branch `release/rooko-2.0.0`, version `2.0.0+3` (2026-12-12). All new work ships as version 2. Add v2 entries below, newest first.
 
+## Version 2 scope closed (2026-12-15) — release in progress
+
+- User decision: v2 ships with only the Paper logo, the eye states and Pause for payments. No creator features. After v2, Rooko gets crash and policy fixes only.
+- User decision: ship without the Google Pay India device check, because the device is not available yet. Store and in-app copy make no promise that payments are fixed.
+- Store graphics: the pink brain was replaced by the eye states in seven phone screenshots and the feature graphic, edited directly in the PNGs. The Claude Design source canvases still show the brain. Listing text and release notes updated.
+- Verification: `flutter analyze` one known Rive info; `flutter test` 280 passed, and the settings tests passed again after the notes change; `gradlew :app:testDebugUnitTest` passed. API 36 emulator: the pause sheet buttons now sit at the right edge.
+
 ## Pause for payments (2026-12-14) — built, checked on the emulator; Google Pay check open
 
 - Built on branch `feat/payment-pause` (from `feat/paper-app-icon`), following [the plan](docs/superpowers/plans/2026-12-12-pause-for-payments.md) and SRS FR-081.
@@ -79,7 +86,7 @@
 
 - User's v2 list: Google Pay India blocks payments while Rooko's Accessibility service is on; better placement for Pro features; creator-oriented direction; replace the brain logo that resembles BrainPal.
 - **Pause for payments — built 2026-12-14** (see the entry above). Spec: PRD section 4.5 / PR-20, SRS FR-081, AGENTS.md.
-- **Creator direction — concepts only.** Top 3 picked: Spark + Board (Pinterest-style saves from inside a reel), Dig session (timed goal-led research), Make Mode (feed pause while creating, made vs watched on Today). Spark and Dig need the user's privacy-rule change (keep creator, caption, audio name, link, thumbnail on device); no AGENTS.md change yet.
+- **Creator direction — concepts only.** Top 3 picked: Spark + Board (Pinterest-style saves from inside a reel), Dig session (timed goal-led research), Make Mode (feed pause while creating, made vs watched on Today). Spark and Dig need the user's privacy-rule change (keep creator, caption, audio name, link, thumbnail on device); no AGENTS.md change yet. Make Mode rejected by the user 2026-12-15 (a timer, not something creators would buy); the creator direction was dropped the same day.
 - **Logo — concepts only.** User wants to evolve Ready Rook. Concepts on the canvas: Spark, Director, Editor (headphones), Artist; colour test of Spark Rook in pink, sunny, mint, sky, lilac.
 - **Concept canvas (private artifact):** https://claude.ai/artifact/N7DKW8arAdbdkWwc2J8NsN (logo directions, Ready Rook logo concepts, feature screens in Rooko tokens and Google Sans).
 - Pro placement: still open; design once the creator features are settled enough to reserve space.
